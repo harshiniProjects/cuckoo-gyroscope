@@ -4,53 +4,35 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>G1021 - Cuckoo Gyroscope</title>
+    <title>Cuckoo Gyroscope Game</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<div class="game-container">
-
-    <h1>⚙️ CUCKOO GYROSCOPE</h1>
-    <p class="subtitle">A Mechanical Puzzle Adventure</p>
-
     <div id="homeScreen">
-        <div class="clock-icon">🕰️</div>
-        <h2>Welcome, Clockmaker!</h2>
+        <h1>CUCKOO GYROSCOPE</h1>
+        <p>Explore the mechanical world and collect the treasures!</p>
 
-        <p class="description">
-            Control the mysterious gyroscope, stabilize
-            mechanical platforms and solve clockwork puzzles.
-        </p>
+        <button id="instructionButton">INSTRUCTIONS</button>
 
-        <button onclick="showInstructions()">Instructions</button>
-        <button onclick="startGame()">Start Game</button>
-
-        <div id="instructionBox" class="instruction-box">
-            <h3>How to Play</h3>
-            <p>Use arrow keys to control the player.</p>
-            <p>Rotate gyroscope rings to solve puzzles.</p>
-            <p>Avoid obstacles and reach the destination.</p>
-            <button onclick="closeInstructions()">Close</button>
+        <div id="instructionBox" class="hidden">
+            <p>1. Use Arrow Keys or WASD to move.</p>
+            <p>2. Go near the gyroscope and press E.</p>
+            <p>3. Go near the door and press E.</p>
+            <p>4. Open the treasure chest using E.</p>
+            <p>5. Collect 5 gems in each level.</p>
+            <p>6. Avoid moving gears. You have 3 lives.</p>
         </div>
+
+        <button id="startButton">START GAME</button>
     </div>
 
-    <div id="gameScreen" class="game-screen">
-        <h2>LEVEL 1 - CLOCKMAKER ATTIC</h2>
-
-        <div class="game-info">
-            <span>Level: 1</span>
-            <span>Lives: ❤️❤️❤️</span>
-            <span>Energy: 100%</span>
-        </div>
-
+    <div id="gameScreen" class="hidden">
         <canvas id="gameCanvas" width="800" height="450"></canvas>
-
-        <button onclick="backToHome()">Home</button>
+        <p class="controls">Move: Arrow Keys / WASD | Interact: E</p>
+        <button id="restartButton">RESTART</button>
     </div>
 
-</div>
-
-<script src="script.js"></script>
+    <script src="script.js"></script>
 </body>
 </html>
