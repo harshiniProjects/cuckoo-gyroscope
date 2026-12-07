@@ -6,6 +6,9 @@ const instructionBox = document.getElementById("instructionBox");
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
+let animationId = null;
+let animationTime = 0;
+
 function showInstructions() {
     instructionBox.style.display = "block";
 }
@@ -18,18 +21,29 @@ function startGame() {
     homeScreen.style.display = "none";
     gameScreen.style.display = "block";
 
-    drawGame();
+    if (animationId !== null) {
+        cancelAnimationFrame(animationId);
+    }
+
+    animationTime = 0;
+    animateGame();
 }
 
 function backToHome() {
     gameScreen.style.display = "none";
     homeScreen.style.display = "block";
     instructionBox.style.display = "none";
+
+    if (animationId !== null) {
+        cancelAnimationFrame(animationId);
+        animationId = null;
+    }
 }
 
-// DRAW GEAR
-function drawGear(x, y, radius, teeth, color, rotation = 0) {
+// ROTATING GEAR
+function drawGear(x, y, radius, teeth, color, rotation) {
     ctx.save();
+
     ctx.translate(x, y);
     ctx.rotate(rotation);
 
@@ -40,7 +54,7 @@ function drawGear(x, y, radius, teeth, color, rotation = 0) {
     ctx.beginPath();
 
     for (let i = 0; i < teeth * 2; i++) {
-        const angle = (Math.PI * 2 * i) / (teeth * 2);
+        const angle = Math.PI * 2 * i / (teeth * 2);
         const r = i % 2 === 0 ? radius : radius * 0.83;
 
         const px = Math.cos(angle) * r;
@@ -62,15 +76,22 @@ function drawGear(x, y, radius, teeth, color, rotation = 0) {
     ctx.arc(0, 0, radius * 0.45, 0, Math.PI * 2);
     ctx.fill();
 
+    ctx.strokeStyle = "#f0bd58";
+    ctx.lineWidth = 3;
+
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.3, 0, Math.PI * 2);
+    ctx.stroke();
+
     ctx.fillStyle = "#f0bd58";
     ctx.beginPath();
-    ctx.arc(0, 0, radius * 0.15, 0, Math.PI * 2);
+    ctx.arc(0, 0, radius * 0.12, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
 }
 
-// DRAW WINDOW
+// WINDOW
 function drawWindow(x, y) {
     ctx.fillStyle = "#3a2418";
     ctx.fillRect(x, y, 150, 120);
@@ -86,15 +107,14 @@ function drawWindow(x, y) {
     ctx.lineWidth = 7;
     ctx.strokeRect(x, y, 150, 120);
 
-    // Moonlight
     ctx.fillStyle = "#f4d58a";
     ctx.beginPath();
     ctx.arc(x + 110, y + 30, 12, 0, Math.PI * 2);
     ctx.fill();
 }
 
-// DRAW PENDULUM CLOCK
-function drawPendulumClock(x, y) {
+// ANIMATED PENDULUM CLOCK
+function drawPendulumClock(x, y, time) {
     ctx.fillStyle = "#704525";
     ctx.fillRect(x, y, 55, 180);
 
@@ -102,37 +122,72 @@ function drawPendulumClock(x, y) {
     ctx.lineWidth = 4;
     ctx.strokeRect(x, y, 55, 180);
 
+    // Clock face
     ctx.fillStyle = "#28232a";
     ctx.beginPath();
     ctx.arc(x + 27, y + 32, 20, 0, Math.PI * 2);
     ctx.fill();
 
+    // Animated clock hands
+    ctx.save();
+    ctx.translate(x + 27, y + 32);
+
+    ctx.rotate(time * 0.5);
+
     ctx.strokeStyle = "#ffdc91";
     ctx.lineWidth = 2;
 
     ctx.beginPath();
-    ctx.moveTo(x + 27, y + 32);
-    ctx.lineTo(x + 27, y + 18);
-    ctx.moveTo(x + 27, y + 32);
-    ctx.lineTo(x + 38, y + 38);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -14);
     ctx.stroke();
+
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(x + 27, y + 32);
+    ctx.rotate(time * 0.05);
+
+    ctx.strokeStyle = "#f0bd58";
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(12, 0);
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Pendulum rod
+    const swing = Math.sin(time * 2) * 0.45;
+
+    ctx.save();
+    ctx.translate(x + 27, y + 55);
+    ctx.rotate(swing);
 
     ctx.strokeStyle = "#d9a04e";
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 4;
 
     ctx.beginPath();
-    ctx.moveTo(x + 27, y + 55);
-    ctx.lineTo(x + 27, y + 145);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 90);
     ctx.stroke();
 
+    // Pendulum weight
     ctx.fillStyle = "#e5ad4c";
     ctx.beginPath();
-    ctx.arc(x + 27, y + 145, 12, 0, Math.PI * 2);
+    ctx.arc(0, 105, 13, 0, Math.PI * 2);
     ctx.fill();
+
+    ctx.strokeStyle = "#fff0b0";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.restore();
 }
 
-// MAIN GAME ENVIRONMENT
-function drawGame() {
+// MAIN GAME
+function drawGame(time) {
 
     // BACKGROUND
     const gradient = ctx.createLinearGradient(0, 0, 0, 450);
@@ -163,13 +218,29 @@ function drawGame() {
     drawWindow(150, 115);
     drawWindow(500, 115);
 
-    // WALL GEARS
-    drawGear(80, 270, 42, 12, "#bd873d");
-    drawGear(720, 270, 35, 10, "#d3a24f");
-    drawGear(660, 115, 23, 10, "#a86d32");
+    // ANIMATED GEARS
+    drawGear(
+        80, 270, 42, 12,
+        "#bd873d", time * 0.8
+    );
 
-    // CLOCK
-    drawPendulumClock(370, 120);
+    drawGear(
+        720, 270, 35, 10,
+        "#d3a24f", -time * 1.1
+    );
+
+    drawGear(
+        660, 115, 23, 10,
+        "#a86d32", time * 1.5
+    );
+
+    drawGear(
+        110, 110, 20, 10,
+        "#d3a24f", -time * 1.4
+    );
+
+    // ANIMATED CLOCK
+    drawPendulumClock(370, 120, time);
 
     // DECORATIVE PIPES
     ctx.strokeStyle = "#d09b4c";
@@ -196,7 +267,7 @@ function drawGame() {
         ctx.strokeRect(x, 370, 80, 80);
     }
 
-    // MAIN PLATFORM
+    // PLATFORM
     ctx.fillStyle = "#c99545";
     ctx.fillRect(280, 320, 240, 15);
 
@@ -215,11 +286,13 @@ function drawGame() {
     ctx.arc(0, 0, 75, 0, Math.PI * 2);
     ctx.stroke();
 
+    ctx.rotate(time * 0.7);
+
     ctx.strokeStyle = "#eeeeee";
     ctx.lineWidth = 6;
 
     ctx.beginPath();
-    ctx.ellipse(0, 0, 42, 68, Math.PI / 4, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 42, 68, 0, 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.fillStyle = "#ffc45c";
@@ -245,5 +318,14 @@ function drawGame() {
 
     ctx.fillStyle = "white";
     ctx.font = "14px Arial";
-    ctx.fillText("PHASE 3 - ATTIC ENVIRONMENT", 400, 430);
+    ctx.fillText("PHASE 4 - MECHANICAL ANIMATION", 400, 430);
+}
+
+// ANIMATION LOOP
+function animateGame() {
+    animationTime += 0.016;
+
+    drawGame(animationTime);
+
+    animationId = requestAnimationFrame(animateGame);
 }
