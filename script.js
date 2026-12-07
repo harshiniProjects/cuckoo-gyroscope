@@ -27,59 +27,176 @@ function backToHome() {
     instructionBox.style.display = "none";
 }
 
+// DRAW GEAR
+function drawGear(x, y, radius, teeth, color, rotation = 0) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rotation);
+
+    ctx.fillStyle = color;
+    ctx.strokeStyle = "#3b2615";
+    ctx.lineWidth = 3;
+
+    ctx.beginPath();
+
+    for (let i = 0; i < teeth * 2; i++) {
+        const angle = (Math.PI * 2 * i) / (teeth * 2);
+        const r = i % 2 === 0 ? radius : radius * 0.83;
+
+        const px = Math.cos(angle) * r;
+        const py = Math.sin(angle) * r;
+
+        if (i === 0) {
+            ctx.moveTo(px, py);
+        } else {
+            ctx.lineTo(px, py);
+        }
+    }
+
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#49301b";
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#f0bd58";
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.15, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+}
+
+// DRAW WINDOW
+function drawWindow(x, y) {
+    ctx.fillStyle = "#3a2418";
+    ctx.fillRect(x, y, 150, 120);
+
+    ctx.fillStyle = "#243b50";
+    ctx.fillRect(x + 10, y + 10, 130, 100);
+
+    ctx.fillStyle = "#d69a4a";
+    ctx.fillRect(x + 70, y + 10, 6, 100);
+    ctx.fillRect(x + 10, y + 57, 130, 6);
+
+    ctx.strokeStyle = "#e4ad59";
+    ctx.lineWidth = 7;
+    ctx.strokeRect(x, y, 150, 120);
+
+    // Moonlight
+    ctx.fillStyle = "#f4d58a";
+    ctx.beginPath();
+    ctx.arc(x + 110, y + 30, 12, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+// DRAW PENDULUM CLOCK
+function drawPendulumClock(x, y) {
+    ctx.fillStyle = "#704525";
+    ctx.fillRect(x, y, 55, 180);
+
+    ctx.strokeStyle = "#d9a04e";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(x, y, 55, 180);
+
+    ctx.fillStyle = "#28232a";
+    ctx.beginPath();
+    ctx.arc(x + 27, y + 32, 20, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#ffdc91";
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.moveTo(x + 27, y + 32);
+    ctx.lineTo(x + 27, y + 18);
+    ctx.moveTo(x + 27, y + 32);
+    ctx.lineTo(x + 38, y + 38);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#d9a04e";
+    ctx.lineWidth = 3;
+
+    ctx.beginPath();
+    ctx.moveTo(x + 27, y + 55);
+    ctx.lineTo(x + 27, y + 145);
+    ctx.stroke();
+
+    ctx.fillStyle = "#e5ad4c";
+    ctx.beginPath();
+    ctx.arc(x + 27, y + 145, 12, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+// MAIN GAME ENVIRONMENT
 function drawGame() {
 
     // BACKGROUND
-    const gradient = ctx.createLinearGradient(
-        0, 0, 0, 450
-    );
-
-    gradient.addColorStop(0, "#242735");
-    gradient.addColorStop(1, "#57402e");
+    const gradient = ctx.createLinearGradient(0, 0, 0, 450);
+    gradient.addColorStop(0, "#182331");
+    gradient.addColorStop(1, "#76502d");
 
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, 800, 450);
 
-    // ATTIC WALL PANELS
-    ctx.strokeStyle = "#8b6740";
-    ctx.lineWidth = 3;
+    // ROOF
+    ctx.fillStyle = "#39251a";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(400, 90);
+    ctx.lineTo(800, 0);
+    ctx.closePath();
+    ctx.fill();
 
-    for (let x = 40; x < 800; x += 120) {
-        ctx.strokeRect(x, 30, 90, 280);
+    // WALL PANELS
+    ctx.strokeStyle = "#9a7041";
+    ctx.lineWidth = 4;
+
+    for (let x = 20; x < 800; x += 100) {
+        ctx.strokeRect(x, 90, 80, 250);
     }
 
-    // DECORATIVE CLOCK
-    ctx.fillStyle = "#c99545";
-    ctx.beginPath();
-    ctx.arc(100, 110, 35, 0, Math.PI * 2);
-    ctx.fill();
+    // WINDOWS
+    drawWindow(150, 115);
+    drawWindow(500, 115);
 
-    ctx.fillStyle = "#29232b";
-    ctx.beginPath();
-    ctx.arc(100, 110, 29, 0, Math.PI * 2);
-    ctx.fill();
+    // WALL GEARS
+    drawGear(80, 270, 42, 12, "#bd873d");
+    drawGear(720, 270, 35, 10, "#d3a24f");
+    drawGear(660, 115, 23, 10, "#a86d32");
 
-    ctx.strokeStyle = "#ffdc91";
-    ctx.lineWidth = 3;
+    // CLOCK
+    drawPendulumClock(370, 120);
+
+    // DECORATIVE PIPES
+    ctx.strokeStyle = "#d09b4c";
+    ctx.lineWidth = 9;
+
     ctx.beginPath();
-    ctx.moveTo(100, 110);
-    ctx.lineTo(100, 90);
-    ctx.moveTo(100, 110);
-    ctx.lineTo(115, 115);
+    ctx.moveTo(20, 90);
+    ctx.lineTo(20, 65);
+    ctx.lineTo(110, 65);
+
+    ctx.moveTo(780, 90);
+    ctx.lineTo(780, 65);
+    ctx.lineTo(700, 65);
     ctx.stroke();
 
     // FLOOR
-    ctx.fillStyle = "#704525";
+    ctx.fillStyle = "#54331e";
     ctx.fillRect(0, 370, 800, 80);
 
-    ctx.strokeStyle = "#b57a40";
+    ctx.strokeStyle = "#a6753c";
     ctx.lineWidth = 2;
 
     for (let x = 0; x < 800; x += 80) {
         ctx.strokeRect(x, 370, 80, 80);
     }
 
-    // PLATFORM
+    // MAIN PLATFORM
     ctx.fillStyle = "#c99545";
     ctx.fillRect(280, 320, 240, 15);
 
@@ -89,53 +206,44 @@ function drawGame() {
 
     // GYROSCOPE
     ctx.save();
-    ctx.translate(400, 210);
+    ctx.translate(400, 260);
 
-    // Outer ring
     ctx.strokeStyle = "#e6ad48";
     ctx.lineWidth = 9;
 
     ctx.beginPath();
-    ctx.arc(0, 0, 85, 0, Math.PI * 2);
+    ctx.arc(0, 0, 75, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Inner ring
-    ctx.strokeStyle = "#d8d8d8";
+    ctx.strokeStyle = "#eeeeee";
     ctx.lineWidth = 6;
 
     ctx.beginPath();
-    ctx.ellipse(0, 0, 48, 78, Math.PI / 4, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 42, 68, Math.PI / 4, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Center
     ctx.fillStyle = "#ffc45c";
     ctx.beginPath();
-    ctx.arc(0, 0, 18, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#704525";
-    ctx.beginPath();
-    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+    ctx.arc(0, 0, 17, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
 
-    // GAME TITLE
-    ctx.fillStyle = "#ffdc91";
-    ctx.font = "bold 23px Arial";
-    ctx.textAlign = "center";
-    ctx.fillText("CLOCKWORK ATTIC", 400, 55);
-
     // DESTINATION
-    ctx.fillStyle = "#4caf50";
-    ctx.fillRect(700, 300, 45, 70);
+    ctx.fillStyle = "#37b95b";
+    ctx.fillRect(710, 300, 45, 70);
+
+    ctx.fillStyle = "white";
+    ctx.font = "bold 14px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("GOAL", 732, 290);
+
+    // TITLE
+    ctx.fillStyle = "#ffdc91";
+    ctx.font = "bold 22px Arial";
+    ctx.fillText("CLOCKMAKER ATTIC", 400, 35);
 
     ctx.fillStyle = "white";
     ctx.font = "14px Arial";
-    ctx.fillText("GOAL", 722, 290);
-
-    // PHASE LABEL
-    ctx.fillStyle = "white";
-    ctx.font = "16px Arial";
-    ctx.fillText("PHASE 2 - GAME CANVAS SETUP", 400, 425);
+    ctx.fillText("PHASE 3 - ATTIC ENVIRONMENT", 400, 430);
 }
