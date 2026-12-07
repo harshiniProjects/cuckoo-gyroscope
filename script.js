@@ -10,31 +10,35 @@ let currentRoom = "attic";
 const keys = {};
 
 const player = {
-    x: 100, y: 330,
-    width: 35, height: 50,
-    speed: 3.5
+    x: 100, y: 330, width: 35, height: 50, speed: 3.5
 };
 
 let gyroActivated = false;
 let doorUnlocked = false;
 let doorOpen = false;
 let treasureOpened = false;
+
 let score = 0;
 let collectedGems = 0;
+let chestProgress = 0;
 let message = "Find and activate the gyroscope!";
 let messageTimer = 180;
+let animationFrame = 0;
 
 const gyroscope = { x: 400, y: 315, angle: 0 };
 const door = { x: 735, y: 290, width: 45, height: 110 };
 const chest = { x: 400, y: 330, width: 90, height: 65 };
 
 const gems = [
-    { x: 220, y: 180, collected: false },
-    { x: 340, y: 240, collected: false },
-    { x: 500, y: 180, collected: false },
-    { x: 590, y: 300, collected: false },
-    { x: 400, y: 120, collected: false }
+    { x: 220, y: 180, collected: false, sparkle: 0 },
+    { x: 340, y: 240, collected: false, sparkle: 0 },
+    { x: 500, y: 180, collected: false, sparkle: 0 },
+    { x: 590, y: 300, collected: false, sparkle: 0 },
+    { x: 400, y: 120, collected: false, sparkle: 0 }
 ];
+
+let particles = [];
+let scorePopups = [];
 
 function showMessage(text) {
     message = text;
@@ -62,16 +66,14 @@ function interact() {
     const py = player.y + player.height / 2;
 
     if (currentRoom === "attic") {
-        if (!gyroActivated &&
-            distance(px, py, gyroscope.x, gyroscope.y) < 100) {
+        if (!gyroActivated && distance(px, py, gyroscope.x, gyroscope.y) < 100) {
             gyroActivated = true;
             doorUnlocked = true;
             showMessage("GYROSCOPE ACTIVATED! DOOR UNLOCKED!");
             return;
         }
 
-        if (doorUnlocked &&
-            distance(px, py, door.x, door.y + 50) < 110) {
+        if (doorUnlocked && distance(px, py, door.x, door.y + 50) < 110) {
             if (!doorOpen) {
                 doorOpen = true;
                 showMessage("DOOR OPENED! PRESS E AGAIN TO ENTER!");
@@ -85,36 +87,41 @@ function interact() {
         }
 
         showMessage("Go near the gyroscope or unlocked door!");
-    } else {
-        // Open chest
-        if (!treasureOpened &&
-            distance(px, py, chest.x + 45, chest.y + 30) < 110) {
-            treasureOpened = true;
-            showMessage("CHEST OPENED! COLLECT THE 5 GEMS!");
-            return;
-        }
+        return;
+    }
 
-        // Collect nearby gem
-        if (treasureOpened) {
-            for (const gem of gems) {
-                if (!gem.collected &&
-                    distance(px, py, gem.x, gem.y) < 45) {
-                    gem.collected = true;
-                    collectedGems++;
-                    score += 10;
+    if (!treasureOpened && distance(px, py, chest.x + 45, chest.y + 30) < 110) {
+        treasureOpened = true;
+        chestProgress = 0;
+        showMessage("CHEST OPENING! COLLECT THE GEMS!");
+        return;
+    }
 
-                    if (collectedGems === gems.length) {
-                        showMessage("TREASURE COMPLETED! FINAL SCORE: " + score);
-                    } else {
-                        showMessage("GEM COLLECTED! +10 POINTS");
-                    }
-                    return;
+    if (treasureOpened) {
+        for (const gem of gems) {
+            if (!gem.collected && distance(px, py, gem.x, gem.y) < 45) {
+                gem.collected = true;
+                collectedGems++;
+                score += 10;
+
+                createParticles(gem.x, gem.y);
+                scorePopups.push({
+                    x: gem.x,
+                    y: gem.y,
+                    life: 50
+                });
+
+                if (collectedGems === gems.length) {
+                    showMessage("TREASURE COMPLETED! FINAL SCORE: " + score);
+                } else {
+                    showMessage("GEM COLLECTED! +10 POINTS");
                 }
+                return;
             }
         }
-
-        showMessage("Go near the chest or a golden gem and press E!");
     }
+
+    showMessage("Go near the chest or a golden gem and press E!");
 }
 
 function updatePlayer() {
@@ -131,6 +138,7 @@ function drawBackground() {
     const gradient = ctx.createLinearGradient(0, 0, 0, 450);
     gradient.addColorStop(0, "#20243b");
     gradient.addColorStop(1, "#654b38");
+
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, 800, 450);
 
@@ -182,7 +190,6 @@ function drawGear(x, y, radius, teeth, angle, color) {
 
 function drawGyroscope() {
     gyroscope.angle += 0.025;
-
     drawGear(gyroscope.x, gyroscope.y, 48, 12, gyroscope.angle, "#b5b5b5");
 
     ctx.save();
@@ -225,6 +232,7 @@ function drawDoor() {
     } else {
         ctx.fillStyle = "#8b552d";
         ctx.fillRect(door.x + 40, door.y, 12, door.height);
+
         ctx.fillStyle = "#9bdbb2";
         ctx.fillRect(door.x - 2, door.y + 5, 35, door.height - 10);
     }
@@ -258,23 +266,67 @@ function drawTreasureRoom() {
 
     drawTreasureChest();
 
-    if (treasureOpened) {
-        gems.forEach((gem) => {
-            if (!gem.collected) drawGem(gem.x, gem.y);
+    if (treasureOpened && chestProgress >= 1) {
+        gems.forEach(gem => {
+            if (!gem.collected) drawGem(gem);
         });
+    }
+
+    drawParticles();
+    drawScorePopups();
+}
+
+function drawTreasureChest() {
+    const lidAngle = treasureOpened
+        ? -Math.min(chestProgress, 1) * 0.9
+        : 0;
+
+    ctx.fillStyle = "#8b4513";
+    ctx.fillRect(chest.x, chest.y + 20, chest.width, 45);
+
+    ctx.save();
+    ctx.translate(chest.x, chest.y + 20);
+    ctx.rotate(lidAngle);
+
+    ctx.fillStyle = "#d69b32";
+    ctx.fillRect(0, -12, chest.width, 18);
+
+    ctx.strokeStyle = "#ffcf5c";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(0, -12, chest.width, 18);
+    ctx.restore();
+
+    ctx.fillStyle = "#ffd166";
+    ctx.fillRect(chest.x + 38, chest.y + 25, 14, 20);
+
+    if (treasureOpened && chestProgress >= 1) {
+        ctx.save();
+        ctx.shadowColor = "#fff176";
+        ctx.shadowBlur = 25 + Math.sin(animationFrame * 0.1) * 10;
+
+        ctx.fillStyle = "#fff176";
+        ctx.beginPath();
+        ctx.arc(chest.x + 45, chest.y - 25, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
     }
 }
 
-function drawGem(x, y) {
+function drawGem(gem) {
+    const pulse = 1 + Math.sin(animationFrame * 0.08 + gem.x) * 0.12;
+    const rotation = animationFrame * 0.035;
+
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(gem.x, gem.y);
+    ctx.rotate(rotation);
+    ctx.scale(pulse, pulse);
 
     ctx.shadowColor = "#ffe66d";
-    ctx.shadowBlur = 18;
+    ctx.shadowBlur = 20;
 
     ctx.fillStyle = "#ffdf32";
     ctx.beginPath();
-    ctx.moveTo(0, -15);
+    ctx.moveTo(0, -16);
     ctx.lineTo(13, -5);
     ctx.lineTo(9, 12);
     ctx.lineTo(-9, 12);
@@ -289,26 +341,53 @@ function drawGem(x, y) {
     ctx.restore();
 }
 
-function drawTreasureChest() {
-    ctx.fillStyle = "#8b4513";
-    ctx.fillRect(chest.x, chest.y + 20, chest.width, 45);
+function createParticles(x, y) {
+    for (let i = 0; i < 18; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1 + Math.random() * 3;
 
-    ctx.fillStyle = "#d69b32";
-    ctx.fillRect(chest.x, chest.y + 15, chest.width, 15);
-
-    ctx.fillStyle = "#ffd166";
-    ctx.fillRect(chest.x + 38, chest.y + 25, 14, 20);
-
-    ctx.strokeStyle = "#ffcf5c";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(chest.x, chest.y + 20, chest.width, 45);
-
-    if (treasureOpened) {
-        ctx.fillStyle = "#fff176";
-        ctx.beginPath();
-        ctx.arc(chest.x + 45, chest.y - 15, 15, 0, Math.PI * 2);
-        ctx.fill();
+        particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: 35,
+            size: 2 + Math.random() * 4
+        });
     }
+}
+
+function drawParticles() {
+    particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life--;
+
+        ctx.globalAlpha = Math.max(0, p.life / 35);
+        ctx.fillStyle = "#ffe66d";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    ctx.globalAlpha = 1;
+    particles = particles.filter(p => p.life > 0);
+}
+
+function drawScorePopups() {
+    scorePopups.forEach(p => {
+        p.y -= 0.7;
+        p.life--;
+
+        ctx.globalAlpha = Math.max(0, p.life / 50);
+        ctx.fillStyle = "#fff176";
+        ctx.font = "bold 20px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("+10", p.x, p.y);
+        ctx.textAlign = "left";
+    });
+
+    ctx.globalAlpha = 1;
+    scorePopups = scorePopups.filter(p => p.life > 0);
 }
 
 function drawPlayer() {
@@ -337,7 +416,7 @@ function drawPlayer() {
 
 function drawHUD() {
     ctx.fillStyle = "rgba(0,0,0,0.7)";
-    ctx.fillRect(10, 10, 260, 75);
+    ctx.fillRect(10, 10, 270, 80);
 
     ctx.fillStyle = "#ffffff";
     ctx.font = "15px Arial";
@@ -347,13 +426,14 @@ function drawHUD() {
 
     if (messageTimer > 0) {
         ctx.fillStyle = "rgba(0,0,0,0.8)";
-        ctx.fillRect(190, 95, 420, 42);
+        ctx.fillRect(190, 100, 420, 42);
 
         ctx.fillStyle = "#ffe082";
         ctx.font = "bold 16px Arial";
         ctx.textAlign = "center";
-        ctx.fillText(message, 400, 122);
+        ctx.fillText(message, 400, 127);
         ctx.textAlign = "left";
+
         messageTimer--;
     }
 
@@ -361,17 +441,14 @@ function drawHUD() {
     const py = player.y + player.height / 2;
 
     if (currentRoom === "attic") {
-        if (!gyroActivated &&
-            distance(px, py, gyroscope.x, gyroscope.y) < 100) {
+        if (!gyroActivated && distance(px, py, gyroscope.x, gyroscope.y) < 100) {
             drawHint("Press E to activate gyroscope");
-        } else if (doorUnlocked &&
-            distance(px, py, door.x, door.y + 50) < 110) {
+        } else if (doorUnlocked && distance(px, py, door.x, door.y + 50) < 110) {
             drawHint("Press E to " + (doorOpen ? "enter room" : "open door"));
         }
-    } else if (!treasureOpened &&
-        distance(px, py, chest.x + 45, chest.y + 30) < 110) {
+    } else if (!treasureOpened && distance(px, py, chest.x + 45, chest.y + 30) < 110) {
         drawHint("Press E to open treasure");
-    } else if (treasureOpened && collectedGems < 5) {
+    } else if (treasureOpened && chestProgress >= 1) {
         const nearbyGem = gems.some(gem =>
             !gem.collected && distance(px, py, gem.x, gem.y) < 45
         );
@@ -393,7 +470,13 @@ function drawHint(text) {
 function gameLoop() {
     if (!gameStarted) return;
 
+    animationFrame++;
     updatePlayer();
+
+    if (treasureOpened && chestProgress < 1) {
+        chestProgress = Math.min(1, chestProgress + 0.025);
+    }
+
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     if (currentRoom === "attic") {
@@ -419,8 +502,10 @@ function startGame() {
     if (home) home.style.display = "none";
     if (screen) screen.style.display = "block";
 
-    gameStarted = true;
-    requestAnimationFrame(gameLoop);
+    if (!gameStarted) {
+        gameStarted = true;
+        requestAnimationFrame(gameLoop);
+    }
 }
 
 function showInstructions() {
