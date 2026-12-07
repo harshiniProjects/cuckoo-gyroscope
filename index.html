@@ -9,25 +9,22 @@
 </head>
 <body>
 
-    <div class="game-container">
+<div class="game-container">
 
-        <h1>⚙️ CUCKOO GYROSCOPE</h1>
-        <p class="subtitle">A Mechanical Puzzle Adventure</p>
+    <h1>⚙️ CUCKOO GYROSCOPE</h1>
+    <p class="subtitle">A Mechanical Puzzle Adventure</p>
 
+    <div id="homeScreen">
         <div class="clock-icon">🕰️</div>
-
         <h2>Welcome, Clockmaker!</h2>
 
         <p class="description">
-            Control the mysterious gyroscope,
-            stabilize mechanical platforms and
-            solve challenging clockwork puzzles.
+            Control the mysterious gyroscope, stabilize
+            mechanical platforms and solve clockwork puzzles.
         </p>
 
-        <div class="button-container">
-            <button onclick="showInstructions()">Instructions</button>
-            <button onclick="startGame()">Start Game</button>
-        </div>
+        <button onclick="showInstructions()">Instructions</button>
+        <button onclick="startGame()">Start Game</button>
 
         <div id="instructionBox" class="instruction-box">
             <h3>How to Play</h3>
@@ -36,16 +33,24 @@
             <p>Avoid obstacles and reach the destination.</p>
             <button onclick="closeInstructions()">Close</button>
         </div>
-
-        <div id="gameScreen" class="game-screen">
-            <h2>Game Started!</h2>
-            <p>Level 1 - Clockmaker Attic</p>
-            <canvas id="gameCanvas" width="800" height="450"></canvas>
-            <button onclick="backToHome()">Home</button>
-        </div>
-
     </div>
 
-    <script src="script.js"></script>
+    <div id="gameScreen" class="game-screen">
+        <h2>LEVEL 1 - CLOCKMAKER ATTIC</h2>
+
+        <div class="game-info">
+            <span>Level: 1</span>
+            <span>Lives: ❤️❤️❤️</span>
+            <span>Energy: 100%</span>
+        </div>
+
+        <canvas id="gameCanvas" width="800" height="450"></canvas>
+
+        <button onclick="backToHome()">Home</button>
+    </div>
+
+</div>
+
+<script src="script.js"></script>
 </body>
 </html>

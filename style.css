@@ -18,8 +18,8 @@ body {
 
 .game-container {
     width: 100%;
-    max-width: 900px;
-    padding: 35px;
+    max-width: 950px;
+    padding: 30px;
     text-align: center;
     background: #25252d;
     border: 3px solid #c99545;
@@ -29,7 +29,7 @@ body {
 
 h1 {
     color: #ffc45c;
-    font-size: 36px;
+    font-size: 34px;
     margin-bottom: 10px;
 }
 
@@ -68,7 +68,6 @@ button {
 
 button:hover {
     background: #ffdc91;
-    transform: scale(1.04);
 }
 
 .instruction-box {
@@ -86,26 +85,38 @@ button:hover {
     margin-top: 25px;
 }
 
+.game-info {
+    display: flex;
+    justify-content: space-around;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 12px;
+    margin-bottom: 12px;
+    background: #39343a;
+    border-radius: 8px;
+    color: #ffdc91;
+}
+
 canvas {
     display: block;
     width: 100%;
-    max-width: 800px;
+    height: auto;
     background: #171923;
     border: 3px solid #c99545;
     border-radius: 10px;
-    margin: 20px auto;
+    margin: 15px auto;
 }
 
 @media (max-width: 600px) {
     .game-container {
-        padding: 20px;
+        padding: 15px;
     }
 
     h1 {
-        font-size: 25px;
+        font-size: 24px;
     }
 
-    canvas {
-        height: auto;
+    .game-info {
+        font-size: 13px;
     }
 }
