@@ -19,8 +19,15 @@ const player = {
 const keys = {};
 let animationTime = 0;
 let gameRunning = false;
+
 let nearGyroscope = false;
 let gyroscopeActivated = false;
+
+let doorUnlocked = false;
+let doorOpen = false;
+let doorProgress = 0;
+let nearDoor = false;
+
 let message = "Explore the clockmaker's attic!";
 
 window.addEventListener("keydown", (e) => {
@@ -30,8 +37,12 @@ window.addEventListener("keydown", (e) => {
         e.preventDefault();
     }
 
-    if (e.key.toLowerCase() === "e" && nearGyroscope) {
-        activateGyroscope();
+    if (e.key.toLowerCase() === "e") {
+        if (nearGyroscope && !gyroscopeActivated) {
+            activateGyroscope();
+        } else if (nearDoor && doorUnlocked && !doorOpen) {
+            openDoor();
+        }
     }
 });
 
@@ -160,6 +171,7 @@ function drawPendulum() {
     ctx.restore();
 }
 
+// GYROSCOPE
 function drawGyroscope() {
     const rotation = animationTime * 0.001;
 
@@ -168,7 +180,7 @@ function drawGyroscope() {
 
     if (gyroscopeActivated) {
         ctx.shadowColor = "#42f5e6";
-        ctx.shadowBlur = 30 + Math.sin(animationTime * 0.01) * 10;
+        ctx.shadowBlur = 25;
     }
 
     ctx.save();
@@ -201,12 +213,7 @@ function drawGyroscope() {
     ctx.fillStyle = gyroscopeActivated ? "#48f5df" : "#e8c36e";
     ctx.fillRect(-5, -48, 10, 96);
 
-    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
-    glow.addColorStop(0, "#fff8c9");
-    glow.addColorStop(0.4, gyroscopeActivated ? "#48f5df" : "#ffd45c");
-    glow.addColorStop(1, "#b56a1d");
-
-    ctx.fillStyle = glow;
+    ctx.fillStyle = gyroscopeActivated ? "#48f5df" : "#ffd45c";
     ctx.beginPath();
     ctx.arc(0, 0, 20, 0, Math.PI * 2);
     ctx.fill();
@@ -217,13 +224,66 @@ function drawGyroscope() {
     ctx.fillRect(365, 390, 70, 12);
 }
 
-function activateGyroscope() {
-    if (!gyroscopeActivated) {
-        gyroscopeActivated = true;
-        message = "Gyroscope Activated! Excellent work!";
+// PHASE 10 - MECHANICAL DOOR
+function drawDoor() {
+    const doorX = 700;
+    const doorY = 220;
+    const doorWidth = 70;
+    const doorHeight = 185;
+
+    // Door frame
+    ctx.fillStyle = "#c99b57";
+    ctx.fillRect(690, 210, 90, 195);
+
+    // Dark doorway
+    ctx.fillStyle = "#111827";
+    ctx.fillRect(doorX, doorY, doorWidth, doorHeight);
+
+    // Door animation
+    ctx.save();
+
+    const angle = doorProgress * Math.PI / 2;
+    ctx.translate(doorX, doorY + doorHeight);
+    ctx.rotate(-angle);
+
+    ctx.fillStyle = doorUnlocked ? "#9b6935" : "#5c3b25";
+    ctx.fillRect(0, -doorHeight, doorWidth, doorHeight);
+
+    // Door panels
+    ctx.strokeStyle = "#e4bd76";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(8, -doorHeight + 10, 54, 75);
+    ctx.strokeRect(8, -doorHeight + 95, 54, 75);
+
+    // Door handle
+    ctx.fillStyle = "#f5d36d";
+    ctx.beginPath();
+    ctx.arc(55, -90, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+
+    // Lock symbol
+    if (!doorUnlocked) {
+        ctx.fillStyle = "#f5d36d";
+        ctx.font = "bold 25px Arial";
+        ctx.fillText("🔒", 716, 325);
     } else {
-        message = "Gyroscope is already activated!";
+        ctx.fillStyle = "#48f5df";
+        ctx.font = "bold 17px Arial";
+        ctx.fillText("UNLOCKED", 694, 195);
     }
+}
+
+function activateGyroscope() {
+    gyroscopeActivated = true;
+    doorUnlocked = true;
+    message = "Gyroscope activated! Mechanical door unlocked!";
+}
+
+function openDoor() {
+    doorOpen = true;
+    message = "Door opening! New area discovered!";
 }
 
 function updatePlayer() {
@@ -243,9 +303,7 @@ function updatePlayer() {
         player.x += (dx / length) * player.speed;
         player.y += (dy / length) * player.speed;
 
-        if (dx !== 0) {
-            player.facing = dx > 0 ? 1 : -1;
-        }
+        if (dx !== 0) player.facing = dx > 0 ? 1 : -1;
 
         player.walkTime += 0.15;
     }
@@ -253,20 +311,29 @@ function updatePlayer() {
     player.x = Math.max(5, Math.min(800 - player.width - 5, player.x));
     player.y = Math.max(170, Math.min(405 - player.height, player.y));
 
-    const playerCenterX = player.x + player.width / 2;
-    const playerCenterY = player.y + player.height / 2;
+    const centerX = player.x + player.width / 2;
+    const centerY = player.y + player.height / 2;
 
-    const distance = Math.sqrt(
-        Math.pow(playerCenterX - 400, 2) +
-        Math.pow(playerCenterY - 320, 2)
-    );
+    const gyroDistance = Math.hypot(centerX - 400, centerY - 320);
+    nearGyroscope = gyroDistance < 115;
 
-    nearGyroscope = distance < 115;
+    const doorDistance = Math.hypot(centerX - 735, centerY - 320);
+    nearDoor = doorDistance < 100;
 
-    if (nearGyroscope && !gyroscopeActivated) {
+    if (nearDoor && !doorUnlocked) {
+        message = "Door locked! Activate the Gyroscope first.";
+    } else if (nearDoor && doorUnlocked && !doorOpen) {
+        message = "Press E to open the Mechanical Door";
+    } else if (doorOpen) {
+        message = "Mechanical Door Opened! Explore the new area!";
+    } else if (nearGyroscope && !gyroscopeActivated) {
         message = "Press E to activate the Gyroscope";
-    } else if (!nearGyroscope && !gyroscopeActivated) {
+    } else if (!gyroscopeActivated) {
         message = "Explore the attic and find the Gyroscope";
+    }
+    
+    if (doorOpen) {
+        doorProgress = Math.min(1, doorProgress + 0.025);
     }
 }
 
@@ -285,7 +352,6 @@ function drawClockmaker() {
     ctx.strokeStyle = "#20263b";
     ctx.lineWidth = 9;
     ctx.lineCap = "round";
-
     ctx.beginPath();
     ctx.moveTo(-9, 43);
     ctx.lineTo(-10 + walk, 59);
@@ -352,18 +418,13 @@ function drawGame() {
 
     drawPendulum();
     drawGyroscope();
+    drawDoor();
 
     ctx.fillStyle = "#a87945";
     ctx.fillRect(280, 360, 150, 12);
 
-    ctx.fillStyle = "#48e58b";
-    ctx.beginPath();
-    ctx.arc(740, 365, 18, 0, Math.PI * 2);
-    ctx.fill();
-
     drawClockmaker();
 
-    // Message panel
     ctx.fillStyle = "rgba(0,0,0,0.8)";
     ctx.fillRect(190, 65, 420, 42);
 
@@ -388,8 +449,16 @@ function drawGame() {
         ctx.font = "bold 17px Arial";
         ctx.textAlign = "center";
         ctx.fillText("PRESS E TO INTERACT", 400, 430);
-        ctx.textAlign = "left";
     }
+
+    if (nearDoor && doorUnlocked && !doorOpen) {
+        ctx.fillStyle = "#ffe28a";
+        ctx.font = "bold 17px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("PRESS E TO OPEN DOOR", 400, 430);
+    }
+
+    ctx.textAlign = "left";
 }
 
 function gameLoop() {
