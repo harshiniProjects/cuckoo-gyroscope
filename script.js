@@ -5,7 +5,6 @@ const ctx = canvas.getContext("2d");
 canvas.width = 800;
 canvas.height = 450;
 
-// PLAYER
 const player = {
     x: 100,
     y: 330,
@@ -19,8 +18,8 @@ const player = {
 
 const keys = {};
 let animationTime = 0;
+let gameRunning = false;
 
-// KEYBOARD CONTROLS
 window.addEventListener("keydown", (e) => {
     keys[e.key.toLowerCase()] = true;
 
@@ -33,7 +32,6 @@ window.addEventListener("keyup", (e) => {
     keys[e.key.toLowerCase()] = false;
 });
 
-// SCREEN CONTROLS
 function showInstructions() {
     document.getElementById("instructionBox").style.display = "block";
 }
@@ -53,7 +51,6 @@ function backToHome() {
     document.getElementById("homeScreen").style.display = "block";
 }
 
-// DRAW BACKGROUND
 function drawBackground() {
     const gradient = ctx.createLinearGradient(0, 0, 0, 450);
     gradient.addColorStop(0, "#252b45");
@@ -62,7 +59,6 @@ function drawBackground() {
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, 800, 450);
 
-    // Floor
     ctx.fillStyle = "#765238";
     ctx.fillRect(0, 405, 800, 45);
 
@@ -73,7 +69,6 @@ function drawBackground() {
     ctx.lineTo(800, 405);
     ctx.stroke();
 
-    // Windows
     drawWindow(120, 65);
     drawWindow(550, 65);
 }
@@ -86,7 +81,6 @@ function drawWindow(x, y) {
     ctx.lineWidth = 7;
     ctx.strokeRect(x, y, 100, 105);
 
-    ctx.strokeStyle = "#d9b56d";
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(x + 50, y);
@@ -96,7 +90,6 @@ function drawWindow(x, y) {
     ctx.stroke();
 }
 
-// DRAW GEAR
 function drawGear(x, y, radius, rotation) {
     ctx.save();
     ctx.translate(x, y);
@@ -121,7 +114,6 @@ function drawGear(x, y, radius, rotation) {
     ctx.restore();
 }
 
-// PENDULUM CLOCK
 function drawPendulum() {
     ctx.fillStyle = "#6e4626";
     ctx.fillRect(365, 55, 70, 230);
@@ -161,36 +153,92 @@ function drawPendulum() {
     ctx.restore();
 }
 
-// GYROSCOPE
+// PHASE 8 - ADVANCED GYROSCOPE
 function drawGyroscope() {
+    const rotation = animationTime * 0.001;
+
     ctx.save();
     ctx.translate(400, 320);
 
-    ctx.rotate(animationTime * 0.001);
+    // Outer golden ring
+    ctx.save();
+    ctx.rotate(rotation);
 
-    ctx.strokeStyle = "#d9b56d";
-    ctx.lineWidth = 7;
-
+    ctx.strokeStyle = "#d8a94e";
+    ctx.lineWidth = 9;
     ctx.beginPath();
-    ctx.ellipse(0, 0, 45, 65, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 65, 85, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = "#8dd5e8";
-    ctx.lineWidth = 5;
-
+    ctx.strokeStyle = "#fff0b5";
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(0, 0, 65, 35, Math.PI / 3, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 65, 85, 0, Math.PI, Math.PI * 2);
     ctx.stroke();
 
     ctx.restore();
 
-    ctx.fillStyle = "#f5d47a";
+    // Second silver ring
+    ctx.save();
+    ctx.rotate(-rotation * 1.5);
+
+    ctx.strokeStyle = "#a9c7d7";
+    ctx.lineWidth = 7;
     ctx.beginPath();
-    ctx.arc(400, 320, 9, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 80, 38, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#f0f7ff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 80, 38, 0, Math.PI, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Third copper ring
+    ctx.save();
+    ctx.rotate(rotation * 0.8);
+
+    ctx.strokeStyle = "#bc7045";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 42, 72, Math.PI / 3, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Central axis
+    ctx.fillStyle = "#e8c36e";
+    ctx.fillRect(-5, -48, 10, 96);
+
+    // Central glowing ball
+    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
+    glow.addColorStop(0, "#fff8c9");
+    glow.addColorStop(0.4, "#ffd45c");
+    glow.addColorStop(1, "#b56a1d");
+
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 20, 0, Math.PI * 2);
     ctx.fill();
+
+    // Center shine
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(-7, -7, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+
+    // Base
+    ctx.fillStyle = "#8b5a32";
+    ctx.fillRect(365, 390, 70, 12);
+
+    ctx.fillStyle = "#e2b85e";
+    ctx.fillRect(375, 385, 50, 6);
 }
 
-// PLAYER MOVEMENT
 function updatePlayer() {
     let dx = 0;
     let dy = 0;
@@ -215,21 +263,15 @@ function updatePlayer() {
         player.walkTime += 0.15;
     }
 
-    // Boundary protection
     player.x = Math.max(5, Math.min(800 - player.width - 5, player.x));
     player.y = Math.max(170, Math.min(405 - player.height, player.y));
 }
 
-// DRAW VISIBLE PLAYER
 function drawClockmaker() {
     const walk = player.moving ? Math.sin(player.walkTime) * 5 : 0;
 
     ctx.save();
-    ctx.translate(
-        player.x + player.width / 2,
-        player.y
-    );
-
+    ctx.translate(player.x + player.width / 2, player.y);
     ctx.scale(player.facing, 1);
 
     // Shadow
@@ -259,7 +301,6 @@ function drawClockmaker() {
     ctx.fillStyle = "#a94732";
     ctx.fillRect(-17, 20, 34, 27);
 
-    // Coat
     ctx.fillStyle = "#e0b66b";
     ctx.fillRect(-4, 21, 8, 24);
 
@@ -306,7 +347,6 @@ function drawClockmaker() {
     ctx.restore();
 }
 
-// DRAW GAME
 function drawGame() {
     ctx.clearRect(0, 0, 800, 450);
 
@@ -320,27 +360,22 @@ function drawGame() {
     drawPendulum();
     drawGyroscope();
 
-    // Platform
     ctx.fillStyle = "#a87945";
     ctx.fillRect(280, 360, 150, 12);
 
-    // Goal
     ctx.fillStyle = "#48e58b";
     ctx.beginPath();
     ctx.arc(740, 365, 18, 0, Math.PI * 2);
     ctx.fill();
 
-    // PLAYER MUST BE DRAWN LAST
+    // Player visible on top
     drawClockmaker();
 
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 18px Arial";
     ctx.fillText("G1021 - CUCKOO GYROSCOPE", 20, 30);
-    ctx.fillText("Phase 7 - Advanced Controls", 20, 55);
+    ctx.fillText("Phase 8 - Advanced Gyroscope", 20, 55);
 }
-
-// GAME LOOP
-let gameRunning = false;
 
 function gameLoop() {
     if (gameRunning) return;
@@ -359,11 +394,8 @@ function gameLoop() {
     animate();
 }
 
-// Start game if the page directly opens the game screen
 if (document.getElementById("gameScreen")) {
-    const gameScreen = document.getElementById("gameScreen");
-
-    if (getComputedStyle(gameScreen).display !== "none") {
+    if (getComputedStyle(document.getElementById("gameScreen")).display !== "none") {
         gameLoop();
     }
 }
