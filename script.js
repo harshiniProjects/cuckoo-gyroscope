@@ -13,408 +13,312 @@ canvas.width = 800;
 canvas.height = 450;
 
 let running = false;
-let gameOver = false;
-let victory = false;
-
+let gameState = "home";
 let level = 1;
+let room = "attic";
+
 let score = 0;
 let lives = 3;
 let timeLeft = 60;
+let lastTimer = 0;
 
-let room = "attic";
 let gyroActivated = false;
 let doorUnlocked = false;
 let chestOpened = false;
 
+let gemsCollected = 0;
 let gems = [];
-let obstacles = [];
-let particles = [];
-let sparkles = [];
+
+let transitionStartTime = 0;
+let levelTransition = false;
+let gameWon = false;
+
 let keys = {};
-
-let birdDirection = 1;
-let birdAnimation = 0;
-let flying = false;
-let jumpHeight = 0;
-let jumpVelocity = 0;
-
-let lastTimer = 0;
 let lastHit = 0;
-let shieldUntil = 0;
-
-let message = "";
-let messageUntil = 0;
+let particles = [];
 
 const bird = {
     x: 65,
     y: 330,
-    w: 48,
-    h: 45,
-    speed: 3.5
+    width: 48,
+    height: 48,
+    speed: 3.2,
+    facing: 1,
+    moving: false,
+    jump: 0
 };
 
-let gyro = { x: 400, y: 270 };
-let door = { x: 735, y: 265 };
-let chest = { x: 400, y: 325 };
+let gears = [];
 
-// ---------------- HELPERS ----------------
+const gyro = { x: 400, y: 265 };
+const door = { x: 735, y: 265 };
+const chest = { x: 400, y: 330 };
 
-function showMessage(text) {
-    message = text;
-    messageUntil = Date.now() + 2300;
+function makeGems() {
+    gems = [
+        { x: 175, y: 145, collected: false },
+        { x: 320, y: 220, collected: false },
+        { x: 490, y: 150, collected: false },
+        { x: 610, y: 275, collected: false },
+        { x: 400, y: 370, collected: false }
+    ];
 }
 
-function distance(x1, y1, x2, y2) {
-    return Math.hypot(x1 - x2, y1 - y2);
-}
-
-function createGems() {
-    const positions = level === 1
-        ? [[130, 100], [280, 180], [520, 100], [650, 350], [400, 200]]
-        : [[100, 90], [260, 130], [480, 90], [680, 180], [400, 370]];
-
-    gems = positions.map(([x, y]) => ({
-        x,
-        y,
-        collected: false,
-        phase: Math.random() * Math.PI * 2
-    }));
-}
-
-function createObstacles() {
-    const positions = level === 1
-        ? [
-            { x: 220, y: 250, r: 19, speed: 1.1, range: 70 },
-            { x: 580, y: 220, r: 19, speed: -1, range: 65 }
-        ]
-        : [
-            { x: 170, y: 190, r: 20, speed: 1.8, range: 85 },
-            { x: 320, y: 260, r: 18, speed: -1.7, range: 70 },
-            { x: 480, y: 170, r: 20, speed: 2, range: 90 },
-            { x: 620, y: 280, r: 18, speed: -1.9, range: 75 },
-            { x: 400, y: 100, r: 16, speed: 1.6, range: 55 }
+function makeGears() {
+    if (level === 1) {
+        gears = [
+            { x: 235, y: 275, r: 23, speed: 1.1, range: 65, start: 235, angle: 0 },
+            { x: 560, y: 190, r: 19, speed: 1.3, range: 75, start: 560, angle: 0 }
         ];
-
-    obstacles = positions.map(o => ({
-        ...o,
-        startX: o.x,
-        angle: 0
-    }));
+    } else {
+        gears = [
+            { x: 200, y: 260, r: 23, speed: 1.8, range: 100, start: 200, angle: 0 },
+            { x: 370, y: 180, r: 20, speed: 2, range: 80, start: 370, angle: 0 },
+            { x: 560, y: 280, r: 25, speed: 2.2, range: 110, start: 560, angle: 0 },
+            { x: 650, y: 160, r: 17, speed: 1.8, range: 60, start: 650, angle: 0 }
+        ];
+    }
 }
 
-function createSparkles() {
-    sparkles = Array.from({ length: 65 }, () => ({
-        x: Math.random() * 800,
-        y: Math.random() * 450,
-        size: Math.random() * 2.5 + 0.5,
-        speed: Math.random() * 0.6 + 0.2,
-        phase: Math.random() * 6
-    }));
-}
-
-// ---------------- GAME START ----------------
-
-function resetGame() {
-    level = 1;
-    score = 0;
-    lives = 3;
-    timeLeft = 60;
-
+function resetLevel() {
     room = "attic";
     gyroActivated = false;
     doorUnlocked = false;
     chestOpened = false;
-
-    gameOver = false;
-    victory = false;
+    gemsCollected = 0;
 
     bird.x = 65;
     bird.y = 330;
+    bird.jump = 0;
 
-    birdDirection = 1;
-    birdAnimation = 0;
-    flying = false;
-    jumpHeight = 0;
-    jumpVelocity = 0;
+    makeGems();
+    makeGears();
 
-    shieldUntil = 0;
-    lastHit = 0;
-    particles = [];
-
-    createGems();
-    createObstacles();
-    createSparkles();
-
-    // TIMER STARTS IMMEDIATELY
+    lives = 3;
+    timeLeft = 60;
     lastTimer = Date.now();
-
-    showMessage("Cuckoo Bird Adventure Begins!");
 }
 
 function startGame() {
-    if (running) return;
+    level = 1;
+    score = 0;
+    gameWon = false;
+    levelTransition = false;
 
-    homeScreen?.classList.add("hidden");
-    gameScreen?.classList.remove("hidden");
+    resetLevel();
 
-    resetGame();
-
+    gameState = "playing";
     running = true;
-    requestAnimationFrame(gameLoop);
+
+    if (homeScreen) homeScreen.classList.add("hidden");
+    if (gameScreen) gameScreen.classList.remove("hidden");
 }
+
+startButton?.addEventListener("click", startGame);
 
 instructionButton?.addEventListener("click", () => {
     instructionBox?.classList.toggle("hidden");
 });
 
-startButton?.addEventListener("click", startGame);
-
 restartButton?.addEventListener("click", () => {
-    if (!running) {
-        startGame();
-    } else {
-        resetGame();
-    }
+    startGame();
 });
 
-// ---------------- KEYBOARD ----------------
-
-window.addEventListener("keydown", e => {
+document.addEventListener("keydown", (e) => {
     keys[e.key.toLowerCase()] = true;
 
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) {
         e.preventDefault();
     }
 
-    if (
-        e.key.toLowerCase() === "e" &&
-        running &&
-        !gameOver &&
-        !victory
-    ) {
+    if (e.key.toLowerCase() === "e") {
         interact();
     }
 
-    if (
-        e.code === "Space" &&
-        jumpHeight === 0 &&
-        running &&
-        !gameOver &&
-        !victory
-    ) {
-        jumpVelocity = 8;
+    if (e.key === " " && gameState === "playing") {
+        bird.jump = 12;
+    }
+
+    if (gameState === "won" && e.key === "Enter") {
+        startGame();
     }
 });
 
-window.addEventListener("keyup", e => {
+document.addEventListener("keyup", (e) => {
     keys[e.key.toLowerCase()] = false;
 });
 
-// ---------------- INTERACTION ----------------
+function distance(ax, ay, bx, by) {
+    return Math.hypot(ax - bx, ay - by);
+}
 
 function interact() {
-    const bx = bird.x + 22;
-    const by = bird.y + 22;
+    if (gameState !== "playing" || levelTransition) return;
+
+    const bx = bird.x + 24;
+    const by = bird.y + 24;
 
     if (room === "attic") {
-        if (!gyroActivated && distance(bx, by, gyro.x, gyro.y) < 85) {
+        if (distance(bx, by, gyro.x, gyro.y) < 90 && !gyroActivated) {
             gyroActivated = true;
             doorUnlocked = true;
-
-            addParticles(gyro.x, gyro.y, "#49efff", 30);
-            showMessage("Cuckoo activated the gyroscope!");
+            createParticles(gyro.x, gyro.y, "#55f5ff", 25);
             return;
         }
 
-        if (doorUnlocked && distance(bx, by, door.x, door.y) < 90) {
+        if (distance(bx, by, door.x, door.y) < 90 && doorUnlocked) {
             room = "treasure";
             bird.x = 70;
-            bird.y = 330;
-            chestOpened = false;
-
-            showMessage("Welcome to the treasure room!");
+            bird.y = 340;
+            createParticles(door.x, door.y, "#ffd45c", 20);
             return;
         }
-    } else {
-        if (!chestOpened && distance(bx, by, chest.x, chest.y) < 85) {
+    }
+
+    if (room === "treasure") {
+        if (distance(bx, by, chest.x, chest.y) < 90 && !chestOpened) {
             chestOpened = true;
-            showMessage("Collect all 5 magical gems!");
+            createParticles(chest.x, chest.y, "#ffcc44", 25);
         }
     }
 }
 
-// ---------------- BIRD MOVEMENT ----------------
+function completeLevelOne() {
+    if (levelTransition || gameState !== "playing") return;
 
-function moveBird() {
-    let moving = false;
-    const speed = keys["shift"] ? 5.2 : bird.speed;
-
-    if (keys["arrowleft"] || keys["a"]) {
-        bird.x -= speed;
-        birdDirection = -1;
-        moving = true;
-    }
-
-    if (keys["arrowright"] || keys["d"]) {
-        bird.x += speed;
-        birdDirection = 1;
-        moving = true;
-    }
-
-    if (keys["arrowup"] || keys["w"]) {
-        bird.y -= speed;
-        moving = true;
-    }
-
-    if (keys["arrowdown"] || keys["s"]) {
-        bird.y += speed;
-        moving = true;
-    }
-
-    bird.x = Math.max(5, Math.min(745, bird.x));
-    bird.y = Math.max(65, Math.min(390, bird.y));
-
-    flying = moving;
-
-    if (moving) {
-        birdAnimation += keys["shift"] ? 0.32 : 0.19;
-    } else {
-        birdAnimation += 0.035;
-    }
-
-    if (jumpHeight > 0 || jumpVelocity > 0) {
-        jumpHeight += jumpVelocity;
-        jumpVelocity -= 0.45;
-
-        if (jumpHeight <= 0) {
-            jumpHeight = 0;
-            jumpVelocity = 0;
-        }
-    }
+    levelTransition = true;
+    transitionStartTime = Date.now();
+    gameState = "levelComplete";
 }
-
-// ---------------- LEVEL 2 ----------------
 
 function startLevelTwo() {
     level = 2;
-
-    room = "attic";
-    gyroActivated = false;
-    doorUnlocked = false;
-    chestOpened = false;
-
-    timeLeft = 60;
-    lastTimer = Date.now();
-
-    bird.x = 65;
-    bird.y = 330;
-
-    createGems();
-    createObstacles();
-
-    showMessage("LEVEL 2! Find the second gyroscope!");
+    levelTransition = false;
+    gameState = "playing";
+    resetLevel();
 }
 
-// ---------------- GAME UPDATE ----------------
+function completeLevelTwo() {
+    levelTransition = false;
+    gameWon = true;
+    gameState = "won";
+}
 
-function updateGame() {
-    if (gameOver || victory) return;
+function updateTimer() {
+    if (gameState !== "playing" || levelTransition) return;
 
-    // TIMER RUNS FROM START BUTTON
     const now = Date.now();
 
     if (now - lastTimer >= 1000) {
-        const elapsedSeconds = Math.floor((now - lastTimer) / 1000);
-        timeLeft -= elapsedSeconds;
-        lastTimer += elapsedSeconds * 1000;
-
-        if (timeLeft <= 0) {
-            timeLeft = 0;
-            gameOver = true;
-            showMessage("Time is over!");
-            return;
-        }
+        timeLeft--;
+        lastTimer = now;
     }
 
-    moveBird();
-
-    if (room === "treasure" && chestOpened) {
-        obstacles.forEach(o => {
-            o.x += o.speed;
-
-            if (Math.abs(o.x - o.startX) > o.range) {
-                o.speed *= -1;
-            }
-
-            o.angle += 0.07;
-
-            if (
-                distance(bird.x + 22, bird.y + 22, o.x, o.y) < o.r + 18 &&
-                now - lastHit > 1300 &&
-                now > shieldUntil
-            ) {
-                lives--;
-                lastHit = now;
-
-                addParticles(bird.x + 22, bird.y + 22, "#ff5555", 20);
-                showMessage("Cuckoo hit a moving gear!");
-
-                if (lives <= 0) {
-                    gameOver = true;
-                }
-            }
-        });
-
-        gems.forEach(g => {
-            if (
-                !g.collected &&
-                distance(bird.x + 22, bird.y + 22, g.x, g.y) < 35
-            ) {
-                g.collected = true;
-                score += 10;
-
-                addParticles(g.x, g.y, "#ffe66d", 22);
-                showMessage("+10 Points! Gem collected!");
-
-                if (gems.every(item => item.collected)) {
-                    if (level === 1) {
-                        startLevelTwo();
-                    } else {
-                        victory = true;
-                    }
-                }
-            }
-        });
+    if (timeLeft <= 0) {
+        timeLeft = 0;
+        gameState = "gameover";
     }
-
-    updateEnvironment();
-    updateParticles();
 }
 
-function updateEnvironment() {
-    sparkles.forEach(s => {
-        s.y -= s.speed;
-        s.phase += 0.04;
+function updateBird() {
+    if (gameState !== "playing" || levelTransition) return;
 
-        if (s.y < 0) {
-            s.y = 450;
-            s.x = Math.random() * 800;
+    bird.moving = false;
+
+    if (keys["arrowleft"] || keys["a"]) {
+        bird.x -= bird.speed;
+        bird.facing = -1;
+        bird.moving = true;
+    }
+
+    if (keys["arrowright"] || keys["d"]) {
+        bird.x += bird.speed;
+        bird.facing = 1;
+        bird.moving = true;
+    }
+
+    if (keys["arrowup"] || keys["w"]) {
+        bird.y -= bird.speed;
+        bird.moving = true;
+    }
+
+    if (keys["arrowdown"] || keys["s"]) {
+        bird.y += bird.speed;
+        bird.moving = true;
+    }
+
+    if (bird.jump > 0) {
+        bird.y -= bird.jump;
+        bird.jump -= 0.7;
+    }
+
+    bird.x = Math.max(5, Math.min(750, bird.x));
+    bird.y = Math.max(75, Math.min(390, bird.y));
+}
+
+function updateGears() {
+    if (gameState !== "playing" || room !== "treasure" || !chestOpened) return;
+
+    gears.forEach(g => {
+        g.x += g.speed;
+
+        if (Math.abs(g.x - g.start) > g.range) {
+            g.speed *= -1;
+        }
+
+        g.angle += 0.07;
+
+        const bx = bird.x + 24;
+        const by = bird.y + 24;
+
+        if (
+            distance(bx, by, g.x, g.y) < g.r + 17 &&
+            Date.now() - lastHit > 1300
+        ) {
+            lives--;
+            lastHit = Date.now();
+            createParticles(bx, by, "#ff5555", 12);
+
+            bird.x = 65;
+            bird.y = 330;
+
+            if (lives <= 0) {
+                gameState = "gameover";
+            }
         }
     });
 }
 
-// ---------------- PARTICLES ----------------
+function collectGems() {
+    if (room !== "treasure" || !chestOpened || gameState !== "playing") return;
 
-function addParticles(x, y, color, count) {
-    for (let i = 0; i < count; i++) {
+    gems.forEach(g => {
+        if (!g.collected && distance(bird.x + 24, bird.y + 24, g.x, g.y) < 32) {
+            g.collected = true;
+            gemsCollected++;
+            score += 10;
+            createParticles(g.x, g.y, "#52f5ff", 15);
+
+            if (gemsCollected >= 5) {
+                if (level === 1) {
+                    completeLevelOne();
+                } else {
+                    completeLevelTwo();
+                }
+            }
+        }
+    });
+}
+
+function createParticles(x, y, color, amount) {
+    for (let i = 0; i < amount; i++) {
         particles.push({
             x,
             y,
-            vx: (Math.random() - 0.5) * 5,
-            vy: (Math.random() - 0.5) * 5,
-            life: 35 + Math.random() * 20,
-            color,
-            size: Math.random() * 4 + 2
+            vx: (Math.random() - 0.5) * 6,
+            vy: (Math.random() - 0.5) * 6,
+            life: 35,
+            color
         });
     }
 }
@@ -429,658 +333,507 @@ function updateParticles() {
     particles = particles.filter(p => p.life > 0);
 }
 
-function drawParticles() {
-    particles.forEach(p => {
-        ctx.globalAlpha = Math.min(1, p.life / 30);
-        ctx.fillStyle = p.color;
+function drawBackground() {
+    const gradient = ctx.createLinearGradient(0, 0, 0, 450);
 
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fill();
-    });
+    if (room === "attic") {
+        gradient.addColorStop(0, "#25163e");
+        gradient.addColorStop(0.65, "#49305b");
+        gradient.addColorStop(1, "#171326");
+    } else {
+        gradient.addColorStop(0, "#101b49");
+        gradient.addColorStop(0.65, "#34216b");
+        gradient.addColorStop(1, "#101126");
+    }
 
-    ctx.globalAlpha = 1;
-}
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 800, 450);
 
-// ---------------- BACKGROUND ----------------
+    // Wall decorations
+    for (let i = 0; i < 800; i += 80) {
+        ctx.fillStyle = "rgba(255,255,255,0.035)";
+        ctx.fillRect(i, 0, 2, 365);
+    }
 
-function drawFloor(topColor, bottomColor) {
-    const floor = ctx.createLinearGradient(0, 335, 0, 450);
-    floor.addColorStop(0, topColor);
-    floor.addColorStop(1, bottomColor);
+    // Floor
+    ctx.fillStyle = room === "attic" ? "#49301f" : "#25204c";
+    ctx.fillRect(0, 405, 800, 45);
 
-    ctx.fillStyle = floor;
-    ctx.fillRect(0, 335, 800, 115);
-
-    ctx.strokeStyle = "rgba(255,225,180,0.18)";
+    ctx.strokeStyle = "rgba(255,210,120,0.2)";
     ctx.lineWidth = 2;
 
-    for (let y = 350; y < 450; y += 25) {
+    for (let i = 0; i < 800; i += 60) {
         ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(800, y);
+        ctx.moveTo(i, 405);
+        ctx.lineTo(i, 450);
         ctx.stroke();
     }
 
-    for (let x = 0; x < 800; x += 100) {
+    // Decorative lights
+    for (let i = 0; i < 8; i++) {
+        const x = 45 + i * 105;
+
+        ctx.fillStyle = "rgba(255,220,120,0.08)";
         ctx.beginPath();
-        ctx.moveTo(x, 335);
-        ctx.lineTo(x - 30, 450);
-        ctx.stroke();
-    }
-}
-
-function drawGear(x, y, r, color, rotation) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(rotation);
-
-    ctx.fillStyle = color;
-
-    for (let i = 0; i < 12; i++) {
-        ctx.save();
-        ctx.rotate(i * Math.PI / 6);
-        ctx.fillRect(-r * 0.2, -r - 7, r * 0.4, 12);
-        ctx.restore();
-    }
-
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#382a3c";
-    ctx.beginPath();
-    ctx.arc(0, 0, r * 0.4, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
-}
-
-function drawSparkles() {
-    sparkles.forEach(s => {
-        ctx.globalAlpha = 0.25 + Math.abs(Math.sin(s.phase)) * 0.65;
-        ctx.fillStyle = level === 1 ? "#ffe7a0" : "#a9f5ff";
-
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+        ctx.arc(x, 100, 35, 0, Math.PI * 2);
         ctx.fill();
-    });
 
-    ctx.globalAlpha = 1;
-}
+        ctx.fillStyle = "#ffdf8a";
+        ctx.beginPath();
+        ctx.arc(x, 100, 4, 0, Math.PI * 2);
+        ctx.fill();
+    }
 
-// ---------------- LEVEL 1 BACKGROUND ----------------
+    if (room === "treasure") {
+        for (let i = 0; i < 7; i++) {
+            const x = 60 + i * 110;
 
-function drawAtticBackground() {
-    const wall = ctx.createLinearGradient(0, 0, 0, 450);
-    wall.addColorStop(0, "#34213f");
-    wall.addColorStop(0.65, "#654052");
-    wall.addColorStop(1, "#392536");
-
-    ctx.fillStyle = wall;
-    ctx.fillRect(0, 0, 800, 450);
-
-    for (let y = 15; y < 340; y += 35) {
-        for (let x = (y % 70 === 15 ? 0 : 35); x < 800; x += 70) {
-            ctx.fillStyle = "rgba(255,210,180,0.07)";
-            ctx.fillRect(x, y, 65, 27);
+            ctx.fillStyle = "rgba(105,220,255,0.13)";
+            ctx.beginPath();
+            ctx.moveTo(x, 405);
+            ctx.lineTo(x + 20, 190);
+            ctx.lineTo(x + 42, 405);
+            ctx.fill();
         }
     }
-
-    // Window
-    const glow = ctx.createRadialGradient(137, 135, 5, 137, 135, 110);
-    glow.addColorStop(0, "rgba(255,215,120,0.55)");
-    glow.addColorStop(1, "rgba(255,180,80,0)");
-
-    ctx.fillStyle = glow;
-    ctx.fillRect(20, 15, 250, 260);
-
-    ctx.fillStyle = "#ffd98b";
-    ctx.fillRect(88, 78, 99, 119);
-
-    ctx.strokeStyle = "#4d3044";
-    ctx.lineWidth = 9;
-    ctx.strokeRect(75, 65, 125, 145);
-
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.moveTo(137, 65);
-    ctx.lineTo(137, 210);
-    ctx.moveTo(75, 138);
-    ctx.lineTo(200, 138);
-    ctx.stroke();
-
-    // Clock
-    ctx.fillStyle = "#9b673e";
-    ctx.beginPath();
-    ctx.arc(620, 110, 45, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = "#f4d69a";
-    ctx.beginPath();
-    ctx.arc(620, 110, 36, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.save();
-    ctx.translate(620, 110);
-    ctx.rotate(Date.now() / 5000);
-
-    ctx.strokeStyle = "#573b2d";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(0, -27);
-    ctx.moveTo(0, 0);
-    ctx.lineTo(20, 10);
-    ctx.stroke();
-    ctx.restore();
-
-    // Lamps
-    [300, 500, 710].forEach((x, i) => {
-        ctx.strokeStyle = "#33202e";
-        ctx.lineWidth = 4;
-
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, 45);
-        ctx.stroke();
-
-        const lampGlow = ctx.createRadialGradient(x, 58, 2, x, 58, 75);
-        lampGlow.addColorStop(
-            0,
-            `rgba(255,210,100,${0.25 + Math.sin(Date.now() / 500 + i) * 0.1})`
-        );
-        lampGlow.addColorStop(1, "rgba(255,210,100,0)");
-
-        ctx.fillStyle = lampGlow;
-        ctx.fillRect(x - 75, 0, 150, 145);
-
-        ctx.fillStyle = "#ffd36b";
-        ctx.beginPath();
-        ctx.arc(x, 58, 11, 0, Math.PI * 2);
-        ctx.fill();
-    });
-
-    drawFloor("#70482f", "#bd8050");
-
-    drawGear(280, 115, 26, "#98704c", Date.now() / 1800);
-    drawGear(720, 170, 32, "#b18a54", -Date.now() / 2100);
 }
-
-// ---------------- LEVEL 2 BACKGROUND ----------------
-
-function drawTreasureBackground() {
-    const wall = ctx.createLinearGradient(0, 0, 0, 450);
-    wall.addColorStop(0, "#171b48");
-    wall.addColorStop(0.6, "#34316c");
-    wall.addColorStop(1, "#181c40");
-
-    ctx.fillStyle = wall;
-    ctx.fillRect(0, 0, 800, 450);
-
-    for (let x = 25; x < 800; x += 100) {
-        ctx.fillStyle = "rgba(140,130,255,0.12)";
-        ctx.fillRect(x, 55, 70, 260);
-
-        ctx.strokeStyle = "rgba(180,190,255,0.35)";
-        ctx.lineWidth = 3;
-        ctx.strokeRect(x, 55, 70, 260);
-    }
-
-    [90, 280, 520, 710].forEach((x, i) => {
-        const y = 210 + (i % 2) * 20;
-        const pulse = 0.3 + Math.abs(Math.sin(Date.now() / 450 + i)) * 0.3;
-
-        const crystalGlow = ctx.createRadialGradient(x, y, 2, x, y, 75);
-        crystalGlow.addColorStop(0, `rgba(75,225,255,${pulse})`);
-        crystalGlow.addColorStop(1, "rgba(75,225,255,0)");
-
-        ctx.fillStyle = crystalGlow;
-        ctx.fillRect(x - 75, y - 75, 150, 150);
-
-        ctx.fillStyle = "#71edff";
-        ctx.beginPath();
-        ctx.moveTo(x, y - 28);
-        ctx.lineTo(x + 17, y);
-        ctx.lineTo(x, y + 28);
-        ctx.lineTo(x - 17, y);
-        ctx.closePath();
-        ctx.fill();
-    });
-
-    [35, 735].forEach(x => {
-        ctx.fillStyle = "#9a78b8";
-        ctx.fillRect(x, 50, 35, 285);
-
-        ctx.fillStyle = "#d8b5ff";
-        ctx.fillRect(x - 10, 45, 55, 15);
-        ctx.fillRect(x - 8, 320, 52, 15);
-    });
-
-    drawFloor("#34345f", "#7771a8");
-}
-
-// ---------------- GYROSCOPE / DOOR / CHEST ----------------
 
 function drawGyroscope() {
     ctx.save();
     ctx.translate(gyro.x, gyro.y);
 
-    ctx.shadowBlur = gyroActivated ? 28 : 12;
-    ctx.shadowColor = gyroActivated ? "#37efff" : "#e7ad52";
-
-    ctx.strokeStyle = gyroActivated ? "#47f4ff" : "#d8a65c";
-    ctx.lineWidth = 7;
-
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 38, 19, Date.now() / 1200, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 38, 19, -Date.now() / 1200, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.fillStyle = gyroActivated ? "#63f6ff" : "#ffcf72";
-    ctx.beginPath();
-    ctx.arc(0, 0, 11, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
-    ctx.shadowBlur = 0;
-}
-
-function drawDoor() {
-    ctx.fillStyle = "#281c2b";
-    ctx.fillRect(705, 195, 65, 140);
-
-    ctx.fillStyle = doorUnlocked ? "#b16b3e" : "#59404a";
-    ctx.fillRect(712, 200, 51, 135);
-
-    ctx.strokeStyle = "#e3b875";
-    ctx.lineWidth = 4;
-    ctx.strokeRect(712, 200, 51, 135);
-
-    ctx.fillStyle = doorUnlocked ? "#fff09a" : "#b6a5a0";
-    ctx.beginPath();
-    ctx.arc(750, 270, 5, 0, Math.PI * 2);
-    ctx.fill();
-}
-
-function drawChest() {
-    ctx.fillStyle = "#6a351d";
-    ctx.fillRect(chest.x - 42, chest.y - 18, 84, 42);
-
-    ctx.fillStyle = "#a8672c";
-    ctx.fillRect(chest.x - 45, chest.y - 28, 90, 22);
-
-    ctx.strokeStyle = "#f3c45e";
-    ctx.lineWidth = 5;
-    ctx.strokeRect(chest.x - 42, chest.y - 18, 84, 42);
-
-    ctx.fillStyle = "#ffe17d";
-    ctx.fillRect(chest.x - 5, chest.y - 9, 10, 15);
-
-    if (chestOpened) {
-        ctx.save();
-        ctx.translate(chest.x, chest.y - 25);
-        ctx.rotate(-0.45);
-
-        ctx.fillStyle = "#a8672c";
-        ctx.fillRect(-45, -10, 90, 18);
-
-        ctx.strokeStyle = "#f3c45e";
-        ctx.lineWidth = 4;
-        ctx.strokeRect(-45, -10, 90, 18);
-
-        ctx.restore();
-    }
-}
-
-// ---------------- CUCKOO BIRD CHARACTER ----------------
-
-function drawBird() {
-    const x = bird.x;
-    const y = bird.y - jumpHeight;
-
-    const bob = Math.sin(birdAnimation * 2) * 2;
-    const wingFlap = Math.sin(birdAnimation * 2.8) * (flying ? 17 : 6);
-
-    ctx.save();
-    ctx.translate(x + 22, y + 23 + bob);
-    ctx.scale(birdDirection, 1);
-
-    // Shadow
-    ctx.fillStyle = "rgba(0,0,0,0.25)";
-    ctx.beginPath();
-    ctx.ellipse(0, 27 + jumpHeight, 25, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Tail feathers
-    ctx.fillStyle = "#236c9a";
+    ctx.shadowBlur = gyroActivated ? 30 : 12;
+    ctx.shadowColor = gyroActivated ? "#4dffff" : "#d59bff";
 
     for (let i = 0; i < 3; i++) {
         ctx.save();
-        ctx.rotate(-0.18 + i * 0.16);
+        ctx.rotate(Date.now() / 1000 * (i % 2 ? -1 : 1) + i);
+
+        ctx.strokeStyle = ["#f4c15d", "#64e9ff", "#d49aff"][i];
+        ctx.lineWidth = 7;
+
         ctx.beginPath();
-        ctx.ellipse(-25, 9 + i * 2, 15, 5, -0.2, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.ellipse(0, 0, 43 - i * 7, 20 + i * 8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
         ctx.restore();
     }
 
-    // Body
-    const bodyGradient = ctx.createLinearGradient(-15, -18, 18, 20);
-    bodyGradient.addColorStop(0, "#76e5dc");
-    bodyGradient.addColorStop(0.55, "#249bb0");
-    bodyGradient.addColorStop(1, "#155f88");
-
-    ctx.fillStyle = bodyGradient;
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = gyroActivated ? "#aaffff" : "#ffdb79";
     ctx.beginPath();
-    ctx.ellipse(0, 7, 23, 22, 0, 0, Math.PI * 2);
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
     ctx.fill();
-
-    // Belly
-    ctx.fillStyle = "#f6e8c5";
-    ctx.beginPath();
-    ctx.ellipse(5, 14, 14, 13, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Wing
-    ctx.save();
-    ctx.translate(-3, 0);
-    ctx.rotate(wingFlap * Math.PI / 180);
-
-    ctx.fillStyle = "#176b9c";
-    ctx.beginPath();
-    ctx.ellipse(-7, 5, 17, 9, -0.35, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = "#69c8db";
-    ctx.lineWidth = 2;
-
-    ctx.beginPath();
-    ctx.moveTo(-16, 4);
-    ctx.lineTo(-6, 9);
-    ctx.moveTo(-12, 0);
-    ctx.lineTo(-2, 5);
-    ctx.stroke();
 
     ctx.restore();
 
-    // Head
-    ctx.fillStyle = "#258eae";
+    drawText("GYROSCOPE", gyro.x, gyro.y + 65, 13, "#ffffff");
+    if (!gyroActivated) drawText("Press E", gyro.x, gyro.y + 83, 12, "#ffe18a");
+    else drawText("ACTIVATED!", gyro.x, gyro.y + 83, 12, "#6fffff");
+}
+
+function drawDoor() {
+    ctx.save();
+
+    ctx.fillStyle = "#57351f";
+    ctx.fillRect(705, 190, 60, 215);
+
+    ctx.strokeStyle = "#dba64e";
+    ctx.lineWidth = 5;
+    ctx.strokeRect(705, 190, 60, 215);
+
+    ctx.fillStyle = doorUnlocked ? "#6b3f87" : "#292238";
+    ctx.fillRect(713, 198, 44, 207);
+
+    ctx.fillStyle = doorUnlocked ? "#ffe07a" : "#777";
     ctx.beginPath();
-    ctx.arc(12, -16, 17, 0, Math.PI * 2);
+    ctx.arc(746, 300, 5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Face patch
-    ctx.fillStyle = "#fff0ce";
-    ctx.beginPath();
-    ctx.ellipse(18, -10, 10, 9, 0.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Eye white
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.arc(18, -20, 7, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Eye pupil
-    ctx.fillStyle = "#17263c";
-    ctx.beginPath();
-    ctx.arc(21, -20, 3.4, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Eye sparkle
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.arc(22, -22, 1.4, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Beak
-    ctx.fillStyle = "#ffb52e";
-    ctx.beginPath();
-    ctx.moveTo(27, -13);
-    ctx.lineTo(42, -8);
-    ctx.lineTo(27, -4);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = "#d77d20";
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    // Crest feathers
-    ctx.fillStyle = "#ef7655";
-
-    ctx.beginPath();
-    ctx.moveTo(5, -31);
-    ctx.quadraticCurveTo(-1, -45, 9, -40);
-    ctx.quadraticCurveTo(15, -48, 17, -32);
-    ctx.fill();
-
-    // Cheek
-    ctx.fillStyle = "#ff9d9d";
-    ctx.globalAlpha = 0.75;
-    ctx.beginPath();
-    ctx.arc(25, -11, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-
-    // Feet
-    ctx.strokeStyle = "#e99a35";
-    ctx.lineWidth = 3;
-    ctx.lineCap = "round";
-
-    const footMove = Math.sin(birdAnimation) * 3;
-
-    ctx.beginPath();
-    ctx.moveTo(-7, 25);
-    ctx.lineTo(-8 + footMove, 31);
-    ctx.lineTo(-15 + footMove, 32);
-
-    ctx.moveTo(8, 25);
-    ctx.lineTo(9 - footMove, 31);
-    ctx.lineTo(16 - footMove, 32);
-    ctx.stroke();
-
-    // Small scarf
-    ctx.fillStyle = "#e84e67";
-    ctx.beginPath();
-    ctx.roundRect(2, -1, 16, 5, 3);
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(13, 2);
-    ctx.lineTo(21, 12);
-    ctx.lineTo(13, 8);
-    ctx.closePath();
-    ctx.fill();
-
-    // Shield effect
-    if (Date.now() < shieldUntil) {
-        ctx.strokeStyle = "#52f3ff";
-        ctx.lineWidth = 3;
-        ctx.shadowBlur = 18;
-        ctx.shadowColor = "#52f3ff";
-
-        ctx.beginPath();
-        ctx.ellipse(3, 1, 35, 38, 0, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.shadowBlur = 0;
+    if (!doorUnlocked) {
+        drawText("LOCKED", 735, 175, 12, "#ffb1a7");
+    } else {
+        drawText("OPEN", 735, 175, 12, "#9dffdf");
+        ctx.fillStyle = "rgba(255,220,100,0.16)";
+        ctx.fillRect(690, 190, 15, 215);
     }
 
     ctx.restore();
 }
 
-// ---------------- GEMS AND GEARS ----------------
+function drawChest() {
+    ctx.save();
+
+    ctx.fillStyle = "#7c421d";
+    ctx.fillRect(chest.x - 48, chest.y - 23, 96, 55);
+
+    ctx.fillStyle = "#e2ad43";
+    ctx.fillRect(chest.x - 48, chest.y - 23, 96, 10);
+
+    ctx.strokeStyle = "#ffda75";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(chest.x - 48, chest.y - 23, 96, 55);
+
+    ctx.fillStyle = "#ffd45a";
+    ctx.fillRect(chest.x - 7, chest.y - 5, 14, 18);
+
+    if (chestOpened) {
+        ctx.fillStyle = "#fff0a0";
+        ctx.shadowColor = "#ffdb57";
+        ctx.shadowBlur = 25;
+        ctx.beginPath();
+        ctx.arc(chest.x, chest.y - 35, 28, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+    } else {
+        drawText("Press E", chest.x, chest.y + 50, 12, "#ffe7a3");
+    }
+
+    ctx.restore();
+}
 
 function drawGems() {
     gems.forEach(g => {
-        if (g.collected) return;
+        if (g.collected || !chestOpened) return;
 
-        const floatY = Math.sin(Date.now() / 250 + g.phase) * 5;
+        const bob = Math.sin(Date.now() / 180 + g.x) * 5;
 
         ctx.save();
-        ctx.translate(g.x, g.y + floatY);
+        ctx.translate(g.x, g.y + bob);
+        ctx.rotate(Math.sin(Date.now() / 400) * 0.15);
 
-        ctx.shadowBlur = 18;
-        ctx.shadowColor = "#ffe66d";
+        ctx.shadowColor = "#56eaff";
+        ctx.shadowBlur = 20;
 
-        ctx.fillStyle = "#55e9ff";
+        ctx.fillStyle = "#54f4ff";
         ctx.beginPath();
-        ctx.moveTo(0, -15);
-        ctx.lineTo(13, -3);
-        ctx.lineTo(0, 16);
-        ctx.lineTo(-13, -3);
+        ctx.moveTo(0, -16);
+        ctx.lineTo(13, -5);
+        ctx.lineTo(9, 13);
+        ctx.lineTo(-9, 13);
+        ctx.lineTo(-13, -5);
         ctx.closePath();
         ctx.fill();
 
+        ctx.shadowBlur = 0;
         ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = 2;
         ctx.stroke();
 
         ctx.restore();
     });
-
-    ctx.shadowBlur = 0;
 }
 
-function drawObstacles() {
-    obstacles.forEach(o => {
-        drawGear(o.x, o.y, o.r, "#a7a9b8", o.angle);
-    });
-}
+function drawGear(g) {
+    ctx.save();
+    ctx.translate(g.x, g.y);
+    ctx.rotate(g.angle);
 
-// ---------------- HUD ----------------
+    ctx.shadowColor = "#ff9d50";
+    ctx.shadowBlur = 12;
 
-function drawHUD() {
-    ctx.fillStyle = "rgba(15,15,35,0.88)";
+    ctx.fillStyle = "#d88b42";
+
+    for (let i = 0; i < 12; i++) {
+        ctx.rotate(Math.PI / 6);
+        ctx.fillRect(-5, -g.r - 7, 10, 15);
+    }
+
     ctx.beginPath();
-    ctx.roundRect(12, 10, 776, 43, 12);
+    ctx.arc(0, 0, g.r, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.font = "bold 17px Arial";
-    ctx.fillStyle = "#ffffff";
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#573c54";
+    ctx.beginPath();
+    ctx.arc(0, 0, g.r * 0.45, 0, Math.PI * 2);
+    ctx.fill();
 
-    ctx.fillText("⭐ Score: " + score, 28, 38);
-    ctx.fillText("❤️ Lives: " + lives, 190, 38);
+    ctx.strokeStyle = "#ffd28a";
+    ctx.lineWidth = 3;
+    ctx.stroke();
 
-    ctx.fillStyle = timeLeft <= 10 ? "#ff7777" : "#ffffff";
-    ctx.fillText("⏱ Time: " + timeLeft, 345, 38);
-
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText("🏆 Level: " + level, 500, 38);
-
-    ctx.fillStyle = "#ffe5a1";
-    ctx.font = "bold 12px Arial";
-
-    ctx.fillText(
-        room === "attic" ? "CUCKOO CLOCK ATTIC" : "MAGICAL TREASURE ROOM",
-        625,
-        38
-    );
-
-    if (Date.now() < shieldUntil) {
-        ctx.fillStyle = "#5af5ff";
-        ctx.fillText("SHIELD ACTIVE", 345, 70);
-    }
+    ctx.restore();
 }
 
-function drawMessage() {
-    if (Date.now() < messageUntil) {
-        ctx.fillStyle = "rgba(15,15,35,0.9)";
+function drawBird() {
+    const bob = bird.moving ? Math.sin(Date.now() / 65) * 3 : Math.sin(Date.now() / 250) * 2;
+
+    ctx.save();
+    ctx.translate(bird.x + 24, bird.y + 24 + bob);
+    ctx.scale(bird.facing, 1);
+
+    // Shadow
+    ctx.fillStyle = "rgba(0,0,0,0.25)";
+    ctx.beginPath();
+    ctx.ellipse(0, 23, 24, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tail feathers
+    ctx.fillStyle = "#168f9f";
+    for (let i = 0; i < 3; i++) {
         ctx.beginPath();
-        ctx.roundRect(190, 78, 420, 40, 12);
+        ctx.ellipse(-19, 9 + i * 4, 15, 5, -0.25, 0, Math.PI * 2);
         ctx.fill();
+    }
 
-        ctx.fillStyle = "#ffe8a3";
-        ctx.font = "bold 16px Arial";
-        ctx.textAlign = "center";
-        ctx.fillText(message, 400, 103);
-        ctx.textAlign = "left";
+    // Body
+    ctx.fillStyle = "#20c5bd";
+    ctx.beginPath();
+    ctx.ellipse(0, 5, 23, 21, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Belly
+    ctx.fillStyle = "#fff0d4";
+    ctx.beginPath();
+    ctx.ellipse(4, 11, 13, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Wing
+    ctx.save();
+    ctx.translate(-4, 0);
+    ctx.rotate(Math.sin(Date.now() / 90) * 0.35);
+    ctx.fillStyle = "#138c9c";
+    ctx.beginPath();
+    ctx.ellipse(0, 5, 15, 8, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Head
+    ctx.fillStyle = "#26d2c7";
+    ctx.beginPath();
+    ctx.arc(6, -17, 17, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crest
+    ctx.fillStyle = "#ff5e65";
+    ctx.beginPath();
+    ctx.moveTo(-1, -32);
+    ctx.lineTo(3, -44);
+    ctx.lineTo(10, -33);
+    ctx.lineTo(15, -43);
+    ctx.lineTo(19, -30);
+    ctx.fill();
+
+    // Eye
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(13, -19, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#17233a";
+    ctx.beginPath();
+    ctx.arc(15, -19, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Beak
+    ctx.fillStyle = "#ff9e32";
+    ctx.beginPath();
+    ctx.moveTo(21, -13);
+    ctx.lineTo(36, -8);
+    ctx.lineTo(21, -4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Scarf
+    ctx.fillStyle = "#ff5575";
+    ctx.fillRect(-7, -3, 17, 5);
+
+    // Feet
+    ctx.strokeStyle = "#ff9b38";
+    ctx.lineWidth = 3;
+
+    for (let i = -1; i <= 1; i += 2) {
+        ctx.beginPath();
+        ctx.moveTo(i * 8, 21);
+        ctx.lineTo(i * 8, 27);
+        ctx.lineTo(i * 13, 27);
+        ctx.stroke();
+    }
+
+    ctx.restore();
+}
+
+function drawHUD() {
+    ctx.fillStyle = "rgba(10,10,25,0.78)";
+    ctx.fillRect(0, 0, 800, 48);
+
+    drawText("LEVEL " + level, 75, 30, 18, "#ffdc76");
+    drawText("SCORE: " + score, 220, 30, 17, "#ffffff");
+    drawText("LIVES: " + "❤️".repeat(Math.max(0, lives)), 410, 30, 16, "#ff9ca8");
+
+    const timerColor = timeLeft <= 10 ? "#ff5c5c" : "#ffffff";
+    drawText("TIME: " + timeLeft + "s", 620, 30, 18, timerColor);
+
+    drawText(room === "attic" ? "CLOCKWORK ATTIC" : "TREASURE ROOM", 400, 435, 13, "#ffe6a2");
+}
+
+function drawText(text, x, y, size, color) {
+    ctx.save();
+    ctx.font = `bold ${size}px Arial`;
+    ctx.textAlign = "center";
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+    ctx.restore();
+}
+
+function drawParticles() {
+    particles.forEach(p => {
+        ctx.globalAlpha = Math.max(0, p.life / 35);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    ctx.globalAlpha = 1;
+}
+
+function drawInteractionHint() {
+    if (gameState !== "playing" || levelTransition) return;
+
+    let message = "";
+
+    if (room === "attic" && !gyroActivated &&
+        distance(bird.x + 24, bird.y + 24, gyro.x, gyro.y) < 95) {
+        message = "Press E to activate Gyroscope";
+    } else if (room === "attic" && doorUnlocked &&
+        distance(bird.x + 24, bird.y + 24, door.x, door.y) < 100) {
+        message = "Press E to enter Treasure Room";
+    } else if (room === "treasure" && !chestOpened &&
+        distance(bird.x + 24, bird.y + 24, chest.x, chest.y) < 100) {
+        message = "Press E to open Treasure Chest";
+    }
+
+    if (message) {
+        ctx.fillStyle = "rgba(0,0,0,0.75)";
+        ctx.fillRect(210, 55, 380, 35);
+        drawText(message, 400, 78, 15, "#fff0a3");
     }
 }
 
-function drawEndScreen(title, subtitle) {
-    ctx.fillStyle = "rgba(10,10,25,0.86)";
+function drawCompletionScreen() {
+    ctx.fillStyle = "rgba(9,8,30,0.88)";
+    ctx.fillRect(0, 0, 800, 450);
+
+    ctx.textAlign = "center";
+    ctx.shadowColor = "#ffdc55";
+    ctx.shadowBlur = 25;
+
+    ctx.fillStyle = "#ffdf65";
+    ctx.font = "bold 43px Arial";
+    ctx.fillText("LEVEL 1 COMPLETED!", 400, 190);
+
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 23px Arial";
+    ctx.fillText("Get Ready for Level 2!", 400, 245);
+
+    ctx.font = "45px Arial";
+    ctx.fillText("🎉 🐦 🎉", 400, 320);
+}
+
+function drawVictoryScreen() {
+    ctx.fillStyle = "rgba(7,8,28,0.93)";
     ctx.fillRect(0, 0, 800, 450);
 
     ctx.textAlign = "center";
 
-    ctx.font = "bold 48px Arial";
-    ctx.fillStyle = title === "YOU WIN!" ? "#ffe16c" : "#ff7777";
-    ctx.fillText(title, 400, 185);
+    ctx.shadowColor = "#ffd84c";
+    ctx.shadowBlur = 30;
 
-    ctx.font = "bold 21px Arial";
+    ctx.fillStyle = "#ffe36b";
+    ctx.font = "bold 58px Arial";
+    ctx.fillText("YOU WIN!", 400, 150);
+
+    ctx.shadowBlur = 0;
+
     ctx.fillStyle = "#ffffff";
-    ctx.fillText(subtitle, 400, 230);
+    ctx.font = "bold 32px Arial";
+    ctx.fillText("GAME COMPLETED!", 400, 215);
 
-    ctx.font = "20px Arial";
-    ctx.fillStyle = "#c8eaff";
-    ctx.fillText("Final Score: " + score, 400, 275);
+    ctx.font = "24px Arial";
+    ctx.fillStyle = "#9effed";
+    ctx.fillText("Amazing Cuckoo Adventure!", 400, 270);
 
-    ctx.font = "17px Arial";
-    ctx.fillText("Click Restart to play again", 400, 315);
+    ctx.font = "42px Arial";
+    ctx.fillText("🏆 🐦 💎", 400, 330);
 
-    ctx.textAlign = "left";
+    ctx.fillStyle = "#ffdf75";
+    ctx.font = "bold 18px Arial";
+    ctx.fillText("Click Restart to Play Again", 400, 390);
 }
 
-// ---------------- MAIN LOOP ----------------
+function drawGameOver() {
+    ctx.fillStyle = "rgba(8,8,25,0.9)";
+    ctx.fillRect(0, 0, 800, 450);
 
-function gameLoop() {
-    if (!running) return;
+    drawText("GAME OVER!", 400, 190, 48, "#ff6868");
+    drawText("Your Score: " + score, 400, 245, 25, "#ffffff");
+    drawText("Click Restart to Try Again", 400, 300, 20, "#ffdf78");
+}
 
-    updateGame();
+function update() {
+    updateParticles();
 
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (gameState === "levelComplete") {
+        if (Date.now() - transitionStartTime >= 2000) {
+            startLevelTwo();
+        }
+        return;
+    }
+
+    if (gameState !== "playing") return;
+
+    updateTimer();
+
+    if (gameState !== "playing") return;
+
+    updateBird();
+    updateGears();
+    collectGems();
+}
+
+function draw() {
+    drawBackground();
 
     if (room === "attic") {
-        drawAtticBackground();
-
         drawGyroscope();
         drawDoor();
-
-        if (!gyroActivated) {
-            ctx.fillStyle = "#fff2c9";
-            ctx.font = "bold 13px Arial";
-            ctx.fillText("Press E near gyroscope", 330, 225);
-        }
-
-        if (doorUnlocked) {
-            ctx.fillStyle = "#fff2c9";
-            ctx.fillText("Press E near door", 690, 185);
-        }
     } else {
-        drawTreasureBackground();
         drawChest();
+        drawGems();
 
-        if (!chestOpened) {
-            ctx.fillStyle = "#fff2c9";
-            ctx.font = "bold 14px Arial";
-            ctx.fillText("Press E to open chest", 330, 280);
-        } else {
-            drawGems();
-            drawObstacles();
+        if (chestOpened) {
+            gears.forEach(drawGear);
         }
     }
 
-    drawSparkles();
     drawBird();
     drawParticles();
-    drawHUD();
-    drawMessage();
 
-    if (gameOver) {
-        drawEndScreen("GAME OVER!", "Cuckoo's adventure has ended");
+    if (gameState === "playing" || gameState === "levelComplete") {
+        drawHUD();
+        drawInteractionHint();
     }
 
-    if (victory) {
-        drawEndScreen("YOU WIN!", "Cuckoo collected all magical gems!");
+    if (gameState === "levelComplete") {
+        drawCompletionScreen();
     }
 
+    if (gameState === "won") {
+        drawVictoryScreen();
+    }
+
+    if (gameState === "gameover") {
+        drawGameOver();
+    }
+}
+
+function gameLoop() {
+    update();
+    draw();
     requestAnimationFrame(gameLoop);
 }
 
-// Initial setup
-createSparkles();
+gameLoop();
