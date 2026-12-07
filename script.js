@@ -30,9 +30,13 @@ let keys = {};
 
 let shieldUntil = 0;
 let lastHit = 0;
-
-let message = "Activate the gyroscope!";
+let message = "";
 let messageUntil = 0;
+
+let facing = 1;
+let jumpHeight = 0;
+let jumpVelocity = 0;
+let animationFrame = 0;
 
 const player = {
     x: 65,
@@ -63,7 +67,6 @@ function near(x, y, range = 80) {
     return Math.hypot(p.x - x, p.y - y) < range;
 }
 
-// GEM SYSTEM
 function createGems() {
     const positions = level === 1
         ? [[130, 100], [280, 180], [520, 100], [650, 350], [400, 200]]
@@ -74,7 +77,6 @@ function createGems() {
     }));
 }
 
-// OBSTACLE SYSTEM
 function createObstacles() {
     const data = level === 1
         ? [
@@ -94,7 +96,6 @@ function createObstacles() {
     }));
 }
 
-// START GAME
 function startGame() {
     homeScreen.classList.add("hidden");
     gameScreen.classList.remove("hidden");
@@ -107,7 +108,6 @@ function startGame() {
     }
 }
 
-// RESET GAME
 function resetGame() {
     level = 1;
     score = 0;
@@ -128,6 +128,12 @@ function resetGame() {
     player.x = 65;
     player.y = 330;
 
+    facing = 1;
+    jumpHeight = 0;
+    jumpVelocity = 0;
+    animationFrame = 0;
+
+    keys = {};
     gems = [];
     createObstacles();
 
@@ -135,7 +141,6 @@ function resetGame() {
     say("Go to the gyroscope and press E!");
 }
 
-// ENTER TREASURE ROOM
 function enterTreasureRoom() {
     room = "treasure";
     player.x = 65;
@@ -148,7 +153,6 @@ function enterTreasureRoom() {
     say("Go near the chest and press E!");
 }
 
-// LEVEL 2
 function startLevelTwo() {
     level = 2;
     timeLeft = 60;
@@ -165,7 +169,6 @@ function startLevelTwo() {
     say("LEVEL 2! Faster gears! Collect 5 gems!");
 }
 
-// INTERACTION
 function interact() {
     if (gameOver || victory) return;
 
@@ -179,7 +182,6 @@ function interact() {
 
         if (doorUnlocked && near(door.x, door.y + 50, 100)) {
             enterTreasureRoom();
-            return;
         }
     } else if (!chestOpened && near(chest.x, chest.y, 100)) {
         chestOpened = true;
@@ -190,37 +192,70 @@ function interact() {
     }
 }
 
-// KEYBOARD CONTROLS
 document.addEventListener("keydown", event => {
     const key = event.key.toLowerCase();
-
-    keys[key] = true;
 
     if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
         event.preventDefault();
     }
 
-    if (key === "e" && running) {
-        interact();
+    if (!keys[key] && key === " " && running && !gameOver && !victory) {
+        if (jumpHeight === 0) jumpVelocity = 8;
     }
+
+    keys[key] = true;
+
+    if (key === "e" && running) interact();
 });
 
 document.addEventListener("keyup", event => {
     keys[event.key.toLowerCase()] = false;
 });
 
-// PLAYER MOVEMENT
 function movePlayer() {
-    if (keys["arrowleft"] || keys["a"]) player.x -= player.speed;
-    if (keys["arrowright"] || keys["d"]) player.x += player.speed;
-    if (keys["arrowup"] || keys["w"]) player.y -= player.speed;
-    if (keys["arrowdown"] || keys["s"]) player.y += player.speed;
+    const movingLeft = keys["arrowleft"] || keys["a"];
+    const movingRight = keys["arrowright"] || keys["d"];
+    const movingUp = keys["arrowup"] || keys["w"];
+    const movingDown = keys["arrowdown"] || keys["s"];
+
+    const moving = movingLeft || movingRight || movingUp || movingDown;
+    const runningFast = keys["shift"];
+    const speed = runningFast ? 5.2 : player.speed;
+
+    if (movingLeft) {
+        player.x -= speed;
+        facing = -1;
+    }
+
+    if (movingRight) {
+        player.x += speed;
+        facing = 1;
+    }
+
+    if (movingUp) player.y -= speed;
+    if (movingDown) player.y += speed;
 
     player.x = Math.max(5, Math.min(763, player.x));
     player.y = Math.max(55, Math.min(380, player.y));
+
+    if (moving) {
+        animationFrame += runningFast ? 0.25 : 0.14;
+    } else {
+        animationFrame += 0.025;
+    }
+
+    // Jump physics
+    if (jumpHeight > 0 || jumpVelocity > 0) {
+        jumpHeight += jumpVelocity;
+        jumpVelocity -= 0.45;
+
+        if (jumpHeight <= 0) {
+            jumpHeight = 0;
+            jumpVelocity = 0;
+        }
+    }
 }
 
-// TIMER
 function updateTimer() {
     if (room !== "treasure" || !chestOpened) return;
 
@@ -239,14 +274,12 @@ function updateTimer() {
     }
 }
 
-// GEM COLLECTION
 function updateGems() {
     const p = center();
 
     gems.forEach(gem => {
         if (!gem.collected &&
             Math.hypot(p.x - gem.x, p.y - gem.y) < 32) {
-
             gem.collected = true;
             score += 10;
             say("+10 points!");
@@ -265,23 +298,16 @@ function updateGems() {
     }
 }
 
-// MOVING GEARS
 function updateObstacles() {
     const p = center();
 
     obstacles.forEach(o => {
         if (o.axis === "x") {
             o.x += o.speed * o.dir;
-
-            if (o.x < o.min || o.x > o.max) {
-                o.dir *= -1;
-            }
+            if (o.x < o.min || o.x > o.max) o.dir *= -1;
         } else {
             o.y += o.speed * o.dir;
-
-            if (o.y < o.min || o.y > o.max) {
-                o.dir *= -1;
-            }
+            if (o.y < o.min || o.y > o.max) o.dir *= -1;
         }
 
         o.angle += 0.05;
@@ -292,33 +318,24 @@ function updateObstacles() {
             p.y > o.y - 10 &&
             p.y < o.y + o.size + 10;
 
-        if (
-            hit &&
-            Date.now() > shieldUntil &&
-            Date.now() - lastHit > 1300
-        ) {
+        if (hit && Date.now() > shieldUntil &&
+            Date.now() - lastHit > 1300) {
             lives--;
             lastHit = Date.now();
             shieldUntil = Date.now() + 1000;
-
             player.x = Math.max(5, player.x - 35);
-
             say("Careful! Life lost!");
 
-            if (lives <= 0) {
-                gameOver = true;
-            }
+            if (lives <= 0) gameOver = true;
         }
     });
 }
 
-// BACKGROUND
 function drawBackground() {
     ctx.fillStyle = level === 1 ? "#202d3d" : "#302044";
     ctx.fillRect(0, 0, 800, 450);
 
     ctx.strokeStyle = level === 1 ? "#35495d" : "#59436f";
-    ctx.lineWidth = 1;
 
     for (let x = 0; x <= 800; x += 50) {
         ctx.beginPath();
@@ -338,48 +355,79 @@ function drawBackground() {
     ctx.fillRect(0, 425, 800, 25);
 }
 
-// ATTRACTIVE PLAYER CHARACTER
+// FULL ANIMATED ADVENTURER
 function drawPlayer() {
     const x = player.x;
-    const y = player.y;
+    const y = player.y - jumpHeight;
 
     const moving =
         keys["arrowleft"] || keys["arrowright"] ||
         keys["arrowup"] || keys["arrowdown"] ||
         keys["w"] || keys["a"] || keys["s"] || keys["d"];
 
-    const step = moving ? Math.sin(Date.now() / 75) * 3 : 0;
+    const fast = keys["shift"] && moving;
+    const swing = moving
+        ? Math.sin(animationFrame * (fast ? 2 : 1)) * (fast ? 5 : 3)
+        : Math.sin(animationFrame) * 0.8;
 
     ctx.save();
+
+    // Direction
+    if (facing === -1) {
+        ctx.translate(x * 2 + player.w, 0);
+        ctx.scale(-1, 1);
+    }
 
     // Shadow
     ctx.fillStyle = "rgba(0,0,0,0.35)";
     ctx.beginPath();
-    ctx.ellipse(x + 17, y + 45, 20, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 16, player.y + 46, 19, 5, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Legs
     ctx.fillStyle = "#493025";
-    ctx.fillRect(x + 7, y + 29, 8, 12 + step);
-    ctx.fillRect(x + 19, y + 29, 8, 12 - step);
+    ctx.fillRect(x + 7, y + 29, 8, 12 + swing);
+    ctx.fillRect(x + 19, y + 29, 8, 12 - swing);
 
     // Shoes
     ctx.fillStyle = "#251a18";
-
     ctx.beginPath();
-    ctx.roundRect(x + 3, y + 38 + step, 14, 7, 4);
+    ctx.roundRect(x + 3, y + 38 + swing, 14, 7, 4);
     ctx.fill();
 
     ctx.beginPath();
-    ctx.roundRect(x + 17, y + 38 - step, 14, 7, 4);
+    ctx.roundRect(x + 17, y + 38 - swing, 14, 7, 4);
     ctx.fill();
 
     // Shoe soles
     ctx.fillStyle = "#d8b17b";
-    ctx.fillRect(x + 4, y + 44 + step, 12, 2);
-    ctx.fillRect(x + 18, y + 44 - step, 12, 2);
+    ctx.fillRect(x + 4, y + 44 + swing, 12, 2);
+    ctx.fillRect(x + 18, y + 44 - swing, 12, 2);
 
-    // Jacket body
+    // Arms
+    ctx.save();
+    ctx.translate(x + 5, y + 22);
+    ctx.rotate(swing * 0.04);
+    ctx.fillStyle = "#087e83";
+    ctx.fillRect(-3, -3, 7, 17);
+    ctx.fillStyle = "#f2bd91";
+    ctx.beginPath();
+    ctx.arc(0, 14, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(x + 27, y + 22);
+    ctx.rotate(-swing * 0.04);
+    ctx.fillStyle = "#087e83";
+    ctx.fillRect(-3, -3, 7, 17);
+    ctx.fillStyle = "#f2bd91";
+    ctx.beginPath();
+    ctx.arc(0, 14, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Jacket
     ctx.fillStyle = "#087e83";
     ctx.beginPath();
     ctx.roundRect(x + 3, y + 17, 27, 19, 7);
@@ -395,7 +443,7 @@ function drawPlayer() {
     ctx.closePath();
     ctx.fill();
 
-    // Jacket zip
+    // Zip
     ctx.strokeStyle = "#f4c542";
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -416,60 +464,50 @@ function drawPlayer() {
     ctx.fillRect(x + 22, y + 18, 5, 9);
 
     // Face
+    const breathe = moving ? 0 : Math.sin(animationFrame) * 1.2;
+
     ctx.fillStyle = "#f2bd91";
     ctx.beginPath();
-    ctx.arc(x + 17, y + 11, 11, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Ears
-    ctx.beginPath();
-    ctx.arc(x + 6, y + 12, 3, 0, Math.PI * 2);
-    ctx.arc(x + 28, y + 12, 3, 0, Math.PI * 2);
+    ctx.arc(x + 17, y + 11 + breathe, 11, 0, Math.PI * 2);
     ctx.fill();
 
     // Hair
     ctx.fillStyle = "#42271d";
     ctx.beginPath();
-    ctx.arc(x + 17, y + 5, 10, Math.PI, Math.PI * 2);
+    ctx.arc(x + 17, y + 5 + breathe, 10, Math.PI, Math.PI * 2);
     ctx.fill();
 
     // Eyes
     ctx.fillStyle = "#211b18";
     ctx.beginPath();
-    ctx.arc(x + 13, y + 12, 1.5, 0, Math.PI * 2);
-    ctx.arc(x + 21, y + 12, 1.5, 0, Math.PI * 2);
+    ctx.arc(x + 13, y + 12 + breathe, 1.5, 0, Math.PI * 2);
+    ctx.arc(x + 21, y + 12 + breathe, 1.5, 0, Math.PI * 2);
     ctx.fill();
 
     // Smile
     ctx.strokeStyle = "#8e4939";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(x + 17, y + 14, 4, 0.2, Math.PI - 0.2);
+    ctx.arc(x + 17, y + 14 + breathe, 4, 0.2, Math.PI - 0.2);
     ctx.stroke();
 
-    // Adventure hat brim
+    // Hat brim
     ctx.fillStyle = "#70451f";
     ctx.beginPath();
-    ctx.ellipse(x + 17, y + 2, 19, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 17, y + 2 + breathe, 19, 5, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Hat top
     ctx.fillStyle = "#a66b30";
     ctx.beginPath();
-    ctx.roundRect(x + 5, y - 8, 24, 11, 5);
+    ctx.roundRect(x + 5, y - 8 + breathe, 24, 11, 5);
     ctx.fill();
 
     // Hat band
     ctx.fillStyle = "#e5b64c";
-    ctx.fillRect(x + 6, y - 1, 22, 3);
+    ctx.fillRect(x + 6, y - 1 + breathe, 22, 3);
 
-    // Hat decoration
-    ctx.fillStyle = "#fff0a5";
-    ctx.beginPath();
-    ctx.arc(x + 24, y - 3, 2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Shield effect
+    // Shield
     if (Date.now() < shieldUntil) {
         ctx.strokeStyle = "#43edff";
         ctx.lineWidth = 3;
@@ -481,7 +519,6 @@ function drawPlayer() {
     ctx.restore();
 }
 
-// GEAR DRAWING
 function drawGear(x, y, size, angle) {
     ctx.save();
     ctx.translate(x + size / 2, y + size / 2);
@@ -506,11 +543,9 @@ function drawGear(x, y, size, angle) {
     ctx.restore();
 }
 
-// GYROSCOPE
 function drawGyroscope() {
     ctx.save();
     ctx.translate(gyro.x, gyro.y);
-
     ctx.strokeStyle = gyroActivated ? "#00ffcc" : "#d5e5ef";
     ctx.lineWidth = 5;
 
@@ -519,11 +554,9 @@ function drawGyroscope() {
     ctx.stroke();
 
     ctx.rotate(Date.now() / 500);
-
     ctx.beginPath();
     ctx.ellipse(0, 0, 42, 17, 0, 0, Math.PI * 2);
     ctx.stroke();
-
     ctx.restore();
 
     ctx.fillStyle = "white";
@@ -531,7 +564,6 @@ function drawGyroscope() {
     ctx.fillText("GYROSCOPE", 350, 340);
 }
 
-// DOOR
 function drawDoor() {
     ctx.fillStyle = doorUnlocked ? "#397d5b" : "#79502f";
     ctx.fillRect(door.x, door.y, 45, 110);
@@ -540,13 +572,8 @@ function drawDoor() {
     ctx.beginPath();
     ctx.arc(door.x + 9, door.y + 55, 4, 0, Math.PI * 2);
     ctx.fill();
-
-    ctx.fillStyle = "white";
-    ctx.font = "12px Arial";
-    ctx.fillText(doorUnlocked ? "OPEN" : "LOCKED", 710, 260);
 }
 
-// CHEST
 function drawChest() {
     ctx.fillStyle = "#a65c27";
     ctx.fillRect(chest.x - 45, chest.y, 90, 55);
@@ -558,7 +585,6 @@ function drawChest() {
     ctx.fillRect(chest.x - 5, chest.y + 20, 10, 16);
 }
 
-// GEMS
 function drawGems() {
     gems.forEach(g => {
         if (g.collected) return;
@@ -580,7 +606,6 @@ function drawGems() {
     });
 }
 
-// HUD
 function drawHUD() {
     ctx.fillStyle = "white";
     ctx.font = "bold 17px Arial";
@@ -598,7 +623,6 @@ function drawHUD() {
     }
 }
 
-// MESSAGE
 function drawMessage() {
     if (Date.now() < messageUntil) {
         ctx.fillStyle = "rgba(0,0,0,0.75)";
@@ -612,7 +636,6 @@ function drawMessage() {
     }
 }
 
-// WIN / GAME OVER
 function drawEndScreen(title, color) {
     ctx.fillStyle = "rgba(0,0,0,0.82)";
     ctx.fillRect(0, 0, 800, 450);
@@ -625,19 +648,15 @@ function drawEndScreen(title, color) {
     ctx.fillStyle = "white";
     ctx.font = "24px Arial";
     ctx.fillText("Final Score: " + score, 400, 230);
-
     ctx.font = "18px Arial";
     ctx.fillText("Click RESTART to play again", 400, 280);
-
     ctx.textAlign = "left";
 }
 
-// MAIN GAME LOOP
 function gameLoop() {
     if (!running) return;
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-
     drawBackground();
 
     if (!gameOver && !victory) {
@@ -658,7 +677,6 @@ function gameLoop() {
 
         if (chestOpened) {
             drawGems();
-
             obstacles.forEach(o => {
                 drawGear(o.x, o.y, o.size, o.angle);
             });
@@ -679,13 +697,10 @@ function gameLoop() {
     requestAnimationFrame(gameLoop);
 }
 
-// INSTRUCTIONS
 instructionButton.addEventListener("click", () => {
     instructionBox.classList.toggle("hidden");
 });
 
-// START
 startButton.addEventListener("click", startGame);
 
-// RESTART
 restartButton.addEventListener("click", resetGame);
