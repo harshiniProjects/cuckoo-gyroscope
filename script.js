@@ -19,12 +19,19 @@ const player = {
 const keys = {};
 let animationTime = 0;
 let gameRunning = false;
+let nearGyroscope = false;
+let gyroscopeActivated = false;
+let message = "Explore the clockmaker's attic!";
 
 window.addEventListener("keydown", (e) => {
     keys[e.key.toLowerCase()] = true;
 
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) {
         e.preventDefault();
+    }
+
+    if (e.key.toLowerCase() === "e" && nearGyroscope) {
+        activateGyroscope();
     }
 });
 
@@ -153,69 +160,50 @@ function drawPendulum() {
     ctx.restore();
 }
 
-// PHASE 8 - ADVANCED GYROSCOPE
 function drawGyroscope() {
     const rotation = animationTime * 0.001;
 
     ctx.save();
     ctx.translate(400, 320);
 
-    // Outer golden ring
+    if (gyroscopeActivated) {
+        ctx.shadowColor = "#42f5e6";
+        ctx.shadowBlur = 30 + Math.sin(animationTime * 0.01) * 10;
+    }
+
     ctx.save();
     ctx.rotate(rotation);
-
-    ctx.strokeStyle = "#d8a94e";
+    ctx.strokeStyle = gyroscopeActivated ? "#48f5df" : "#d8a94e";
     ctx.lineWidth = 9;
     ctx.beginPath();
     ctx.ellipse(0, 0, 65, 85, 0, 0, Math.PI * 2);
     ctx.stroke();
-
-    ctx.strokeStyle = "#fff0b5";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 65, 85, 0, Math.PI, Math.PI * 2);
-    ctx.stroke();
-
     ctx.restore();
 
-    // Second silver ring
     ctx.save();
     ctx.rotate(-rotation * 1.5);
-
     ctx.strokeStyle = "#a9c7d7";
     ctx.lineWidth = 7;
     ctx.beginPath();
     ctx.ellipse(0, 0, 80, 38, 0, 0, Math.PI * 2);
     ctx.stroke();
-
-    ctx.strokeStyle = "#f0f7ff";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 80, 38, 0, Math.PI, Math.PI * 2);
-    ctx.stroke();
-
     ctx.restore();
 
-    // Third copper ring
     ctx.save();
     ctx.rotate(rotation * 0.8);
-
     ctx.strokeStyle = "#bc7045";
     ctx.lineWidth = 6;
     ctx.beginPath();
     ctx.ellipse(0, 0, 42, 72, Math.PI / 3, 0, Math.PI * 2);
     ctx.stroke();
-
     ctx.restore();
 
-    // Central axis
-    ctx.fillStyle = "#e8c36e";
+    ctx.fillStyle = gyroscopeActivated ? "#48f5df" : "#e8c36e";
     ctx.fillRect(-5, -48, 10, 96);
 
-    // Central glowing ball
     const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
     glow.addColorStop(0, "#fff8c9");
-    glow.addColorStop(0.4, "#ffd45c");
+    glow.addColorStop(0.4, gyroscopeActivated ? "#48f5df" : "#ffd45c");
     glow.addColorStop(1, "#b56a1d");
 
     ctx.fillStyle = glow;
@@ -223,20 +211,19 @@ function drawGyroscope() {
     ctx.arc(0, 0, 20, 0, Math.PI * 2);
     ctx.fill();
 
-    // Center shine
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.arc(-7, -7, 5, 0, Math.PI * 2);
-    ctx.fill();
-
     ctx.restore();
 
-    // Base
     ctx.fillStyle = "#8b5a32";
     ctx.fillRect(365, 390, 70, 12);
+}
 
-    ctx.fillStyle = "#e2b85e";
-    ctx.fillRect(375, 385, 50, 6);
+function activateGyroscope() {
+    if (!gyroscopeActivated) {
+        gyroscopeActivated = true;
+        message = "Gyroscope Activated! Excellent work!";
+    } else {
+        message = "Gyroscope is already activated!";
+    }
 }
 
 function updatePlayer() {
@@ -265,6 +252,22 @@ function updatePlayer() {
 
     player.x = Math.max(5, Math.min(800 - player.width - 5, player.x));
     player.y = Math.max(170, Math.min(405 - player.height, player.y));
+
+    const playerCenterX = player.x + player.width / 2;
+    const playerCenterY = player.y + player.height / 2;
+
+    const distance = Math.sqrt(
+        Math.pow(playerCenterX - 400, 2) +
+        Math.pow(playerCenterY - 320, 2)
+    );
+
+    nearGyroscope = distance < 115;
+
+    if (nearGyroscope && !gyroscopeActivated) {
+        message = "Press E to activate the Gyroscope";
+    } else if (!nearGyroscope && !gyroscopeActivated) {
+        message = "Explore the attic and find the Gyroscope";
+    }
 }
 
 function drawClockmaker() {
@@ -274,13 +277,11 @@ function drawClockmaker() {
     ctx.translate(player.x + player.width / 2, player.y);
     ctx.scale(player.facing, 1);
 
-    // Shadow
     ctx.fillStyle = "rgba(0,0,0,0.35)";
     ctx.beginPath();
     ctx.ellipse(0, 64, 25, 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Legs
     ctx.strokeStyle = "#20263b";
     ctx.lineWidth = 9;
     ctx.lineCap = "round";
@@ -292,19 +293,16 @@ function drawClockmaker() {
     ctx.lineTo(10 - walk, 59);
     ctx.stroke();
 
-    // Shoes
     ctx.fillStyle = "#171717";
     ctx.fillRect(-18 + walk, 56, 17, 8);
     ctx.fillRect(5 - walk, 56, 17, 8);
 
-    // Body
     ctx.fillStyle = "#a94732";
     ctx.fillRect(-17, 20, 34, 27);
 
     ctx.fillStyle = "#e0b66b";
     ctx.fillRect(-4, 21, 8, 24);
 
-    // Arms
     ctx.strokeStyle = "#e6b783";
     ctx.lineWidth = 8;
     ctx.beginPath();
@@ -314,29 +312,24 @@ function drawClockmaker() {
     ctx.lineTo(22, 39 - walk);
     ctx.stroke();
 
-    // Neck
     ctx.fillStyle = "#d99b69";
     ctx.fillRect(-5, 14, 10, 9);
 
-    // Face
     ctx.fillStyle = "#f0bd8c";
     ctx.beginPath();
     ctx.arc(0, 9, 13, 0, Math.PI * 2);
     ctx.fill();
 
-    // Hair
     ctx.fillStyle = "#35251e";
     ctx.beginPath();
     ctx.arc(0, 3, 13, Math.PI, Math.PI * 2);
     ctx.fill();
 
-    // Eye
     ctx.fillStyle = "#171717";
     ctx.beginPath();
     ctx.arc(6, 9, 2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Hat
     ctx.fillStyle = "#302a25";
     ctx.fillRect(-16, -8, 32, 6);
     ctx.fillRect(-10, -23, 20, 16);
@@ -368,13 +361,35 @@ function drawGame() {
     ctx.arc(740, 365, 18, 0, Math.PI * 2);
     ctx.fill();
 
-    // Player visible on top
     drawClockmaker();
 
+    // Message panel
+    ctx.fillStyle = "rgba(0,0,0,0.8)";
+    ctx.fillRect(190, 65, 420, 42);
+
     ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 15px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(message, 400, 92);
+
+    ctx.textAlign = "left";
     ctx.font = "bold 18px Arial";
     ctx.fillText("G1021 - CUCKOO GYROSCOPE", 20, 30);
-    ctx.fillText("Phase 8 - Advanced Gyroscope", 20, 55);
+
+    ctx.fillStyle = gyroscopeActivated ? "#48f5df" : "#ffffff";
+    ctx.fillText(
+        gyroscopeActivated ? "GYROSCOPE: ACTIVATED" : "GYROSCOPE: NOT ACTIVATED",
+        20,
+        55
+    );
+
+    if (nearGyroscope && !gyroscopeActivated) {
+        ctx.fillStyle = "#ffe28a";
+        ctx.font = "bold 17px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("PRESS E TO INTERACT", 400, 430);
+        ctx.textAlign = "left";
+    }
 }
 
 function gameLoop() {
