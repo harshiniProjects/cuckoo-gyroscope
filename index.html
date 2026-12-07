@@ -4,35 +4,86 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cuckoo Gyroscope Game</title>
+    <title>G1021 - Cuckoo Gyroscope</title>
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
 
-    <div id="homeScreen">
-        <h1>CUCKOO GYROSCOPE</h1>
-        <p>Explore the mechanical world and collect the treasures!</p>
+    <div class="game-wrapper">
 
-        <button id="instructionButton">INSTRUCTIONS</button>
+        <!-- HOME SCREEN -->
+        <section id="homeScreen" class="screen home-screen">
 
-        <div id="instructionBox" class="hidden">
-            <p>1. Use Arrow Keys or WASD to move.</p>
-            <p>2. Go near the gyroscope and press E.</p>
-            <p>3. Go near the door and press E.</p>
-            <p>4. Open the treasure chest using E.</p>
-            <p>5. Collect 5 gems in each level.</p>
-            <p>6. Avoid moving gears. You have 3 lives.</p>
-        </div>
+            <div class="home-content">
+                <div class="bird-icon">🐦</div>
 
-        <button id="startButton">START GAME</button>
-    </div>
+                <h1>CUCKOO GYROSCOPE</h1>
 
-    <div id="gameScreen" class="hidden">
-        <canvas id="gameCanvas" width="800" height="450"></canvas>
-        <p class="controls">Move: Arrow Keys / WASD | Interact: E</p>
-        <button id="restartButton" type="button">RESTART</button>
+                <p class="subtitle">
+                    Explore the magical mechanical world!
+                </p>
+
+                <div class="home-buttons">
+                    <button id="startButton" class="main-button">
+                        START GAME
+                    </button>
+
+                    <button id="instructionButton" class="instruction-button">
+                        INSTRUCTIONS
+                    </button>
+                </div>
+
+                <div id="instructionBox" class="instruction-box hidden">
+                    <h2>HOW TO PLAY</h2>
+
+                    <p>⬅️ ➡️ Move Left and Right</p>
+                    <p>⬆️ ⬇️ Move Up and Down</p>
+                    <p>SPACE - Jump</p>
+                    <p>E - Activate Gyroscope / Open Door / Chest</p>
+                    <p>F - Attack Crystal Guardian</p>
+                    <p>Collect 5 gems to complete each level.</p>
+                    <p>Collect blue energy orbs to attack the boss.</p>
+                    <p>Avoid moving gears and enemy attacks!</p>
+                </div>
+
+                <p class="footer-text">
+                    Level 1: 60 Seconds | Level 2: 30 Seconds
+                </p>
+            </div>
+
+        </section>
+
+        <!-- GAME SCREEN -->
+        <section id="gameScreen" class="screen game-screen hidden">
+
+            <div class="game-header">
+                <h2>🐦 CUCKOO GYROSCOPE</h2>
+                <span>G1021</span>
+            </div>
+
+            <div class="canvas-container">
+                <canvas id="gameCanvas" width="800" height="450">
+                    Your browser does not support HTML Canvas.
+                </canvas>
+            </div>
+
+            <div class="game-controls">
+                <span>MOVE: Arrow Keys / WASD</span>
+                <span>JUMP: SPACE</span>
+                <span>INTERACT: E</span>
+                <span>ATTACK: F</span>
+            </div>
+
+            <button id="restartButton" class="restart-button hidden">
+                RESTART GAME
+            </button>
+
+        </section>
+
     </div>
 
     <script src="script.js"></script>
+
 </body>
 </html>
