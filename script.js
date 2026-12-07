@@ -9,6 +9,14 @@ const ctx = canvas.getContext("2d");
 let animationId = null;
 let animationTime = 0;
 
+// PLAYER
+const player = {
+    x: 220,
+    y: 350,
+    width: 42,
+    height: 65
+};
+
 function showInstructions() {
     instructionBox.style.display = "block";
 }
@@ -43,7 +51,6 @@ function backToHome() {
 // ROTATING GEAR
 function drawGear(x, y, radius, teeth, color, rotation) {
     ctx.save();
-
     ctx.translate(x, y);
     ctx.rotate(rotation);
 
@@ -78,7 +85,6 @@ function drawGear(x, y, radius, teeth, color, rotation) {
 
     ctx.strokeStyle = "#f0bd58";
     ctx.lineWidth = 3;
-
     ctx.beginPath();
     ctx.arc(0, 0, radius * 0.3, 0, Math.PI * 2);
     ctx.stroke();
@@ -113,7 +119,7 @@ function drawWindow(x, y) {
     ctx.fill();
 }
 
-// ANIMATED PENDULUM CLOCK
+// PENDULUM CLOCK
 function drawPendulumClock(x, y, time) {
     ctx.fillStyle = "#704525";
     ctx.fillRect(x, y, 55, 180);
@@ -122,16 +128,14 @@ function drawPendulumClock(x, y, time) {
     ctx.lineWidth = 4;
     ctx.strokeRect(x, y, 55, 180);
 
-    // Clock face
     ctx.fillStyle = "#28232a";
     ctx.beginPath();
     ctx.arc(x + 27, y + 32, 20, 0, Math.PI * 2);
     ctx.fill();
 
-    // Animated clock hands
+    // Clock hands
     ctx.save();
     ctx.translate(x + 27, y + 32);
-
     ctx.rotate(time * 0.5);
 
     ctx.strokeStyle = "#ffdc91";
@@ -141,7 +145,6 @@ function drawPendulumClock(x, y, time) {
     ctx.moveTo(0, 0);
     ctx.lineTo(0, -14);
     ctx.stroke();
-
     ctx.restore();
 
     ctx.save();
@@ -155,10 +158,9 @@ function drawPendulumClock(x, y, time) {
     ctx.moveTo(0, 0);
     ctx.lineTo(12, 0);
     ctx.stroke();
-
     ctx.restore();
 
-    // Pendulum rod
+    // Swinging pendulum
     const swing = Math.sin(time * 2) * 0.45;
 
     ctx.save();
@@ -173,20 +175,140 @@ function drawPendulumClock(x, y, time) {
     ctx.lineTo(0, 90);
     ctx.stroke();
 
-    // Pendulum weight
     ctx.fillStyle = "#e5ad4c";
     ctx.beginPath();
     ctx.arc(0, 105, 13, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = "#fff0b0";
+    ctx.restore();
+}
+
+// PHASE 5: PLAYER CHARACTER
+function drawClockmaker(x, y, time) {
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Idle movement
+    const bob = Math.sin(time * 3) * 2;
+    ctx.translate(0, bob);
+
+    // Shadow
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.beginPath();
+    ctx.ellipse(0, 3, 24, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Legs
+    ctx.fillStyle = "#352b28";
+
+    ctx.fillRect(-13, -18, 10, 20);
+    ctx.fillRect(4, -18, 10, 20);
+
+    // Shoes
+    ctx.fillStyle = "#211a16";
+
+    ctx.fillRect(-17, -2, 16, 6);
+    ctx.fillRect(3, -2, 17, 6);
+
+    // Body / Coat
+    ctx.fillStyle = "#8b542c";
+
+    ctx.beginPath();
+    ctx.roundRect(-17, -49, 34, 34, 6);
+    ctx.fill();
+
+    // Coat details
+    ctx.strokeStyle = "#e5b65e";
     ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.moveTo(0, -46);
+    ctx.lineTo(0, -17);
     ctx.stroke();
+
+    // Buttons
+    ctx.fillStyle = "#ffda80";
+
+    ctx.beginPath();
+    ctx.arc(-5, -39, 2, 0, Math.PI * 2);
+    ctx.arc(-5, -29, 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Arms
+    ctx.strokeStyle = "#8b542c";
+    ctx.lineWidth = 7;
+    ctx.lineCap = "round";
+
+    ctx.beginPath();
+    ctx.moveTo(-15, -43);
+    ctx.lineTo(-23, -27);
+
+    ctx.moveTo(15, -43);
+    ctx.lineTo(23, -29);
+    ctx.stroke();
+
+    // Hands
+    ctx.fillStyle = "#e6b68b";
+
+    ctx.beginPath();
+    ctx.arc(-23, -26, 4, 0, Math.PI * 2);
+    ctx.arc(23, -28, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Neck
+    ctx.fillStyle = "#e6b68b";
+    ctx.fillRect(-5, -57, 10, 10);
+
+    // Face
+    ctx.fillStyle = "#e6b68b";
+
+    ctx.beginPath();
+    ctx.arc(0, -67, 15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Hair
+    ctx.fillStyle = "#38251b";
+
+    ctx.beginPath();
+    ctx.arc(0, -76, 14, Math.PI, Math.PI * 2);
+    ctx.fill();
+
+    // Eyes
+    ctx.fillStyle = "#201713";
+
+    ctx.beginPath();
+    ctx.arc(-5, -68, 2, 0, Math.PI * 2);
+    ctx.arc(5, -68, 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Smile
+    ctx.strokeStyle = "#75402d";
+    ctx.lineWidth = 1.5;
+
+    ctx.beginPath();
+    ctx.arc(0, -64, 5, 0.2, Math.PI - 0.2);
+    ctx.stroke();
+
+    // Clockmaker Hat
+    ctx.fillStyle = "#49301d";
+
+    ctx.fillRect(-18, -88, 36, 7);
+    ctx.fillRect(-12, -105, 24, 18);
+
+    ctx.fillStyle = "#d9a04e";
+    ctx.fillRect(-12, -91, 24, 4);
+
+    // Hat decoration
+    ctx.fillStyle = "#f4c568";
+    ctx.beginPath();
+    ctx.arc(0, -101, 3, 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.restore();
 }
 
-// MAIN GAME
+// MAIN GAME ENVIRONMENT
 function drawGame(time) {
 
     // BACKGROUND
@@ -219,30 +341,15 @@ function drawGame(time) {
     drawWindow(500, 115);
 
     // ANIMATED GEARS
-    drawGear(
-        80, 270, 42, 12,
-        "#bd873d", time * 0.8
-    );
+    drawGear(80, 270, 42, 12, "#bd873d", time * 0.8);
+    drawGear(720, 270, 35, 10, "#d3a24f", -time * 1.1);
+    drawGear(660, 115, 23, 10, "#a86d32", time * 1.5);
+    drawGear(110, 110, 20, 10, "#d3a24f", -time * 1.4);
 
-    drawGear(
-        720, 270, 35, 10,
-        "#d3a24f", -time * 1.1
-    );
-
-    drawGear(
-        660, 115, 23, 10,
-        "#a86d32", time * 1.5
-    );
-
-    drawGear(
-        110, 110, 20, 10,
-        "#d3a24f", -time * 1.4
-    );
-
-    // ANIMATED CLOCK
+    // PENDULUM CLOCK
     drawPendulumClock(370, 120, time);
 
-    // DECORATIVE PIPES
+    // PIPES
     ctx.strokeStyle = "#d09b4c";
     ctx.lineWidth = 9;
 
@@ -311,6 +418,9 @@ function drawGame(time) {
     ctx.textAlign = "center";
     ctx.fillText("GOAL", 732, 290);
 
+    // PLAYER CHARACTER
+    drawClockmaker(player.x, player.y, time);
+
     // TITLE
     ctx.fillStyle = "#ffdc91";
     ctx.font = "bold 22px Arial";
@@ -318,7 +428,7 @@ function drawGame(time) {
 
     ctx.fillStyle = "white";
     ctx.font = "14px Arial";
-    ctx.fillText("PHASE 4 - MECHANICAL ANIMATION", 400, 430);
+    ctx.fillText("PHASE 5 - PLAYER CHARACTER", 400, 430);
 }
 
 // ANIMATION LOOP
