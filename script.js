@@ -8,19 +8,28 @@ canvas.height = 450;
 let gameStarted = false;
 let currentRoom = "attic";
 let victory = false;
+let gameOver = false;
+
 const keys = {};
 
 const player = {
-    x: 100, y: 330, width: 35, height: 50, speed: 3.5
+    x: 100, y: 330,
+    width: 35, height: 50,
+    speed: 3.5
 };
 
 let gyroActivated = false;
 let doorUnlocked = false;
 let doorOpen = false;
 let treasureOpened = false;
+
 let score = 0;
 let collectedGems = 0;
 let chestProgress = 0;
+
+let timeLeft = 120;
+let lastTimerUpdate = 0;
+
 let message = "Find and activate the gyroscope!";
 let messageTimer = 180;
 let animationFrame = 0;
@@ -37,6 +46,7 @@ function resetGame() {
     gameStarted = true;
     currentRoom = "attic";
     victory = false;
+    gameOver = false;
 
     player.x = 100;
     player.y = 330;
@@ -49,7 +59,13 @@ function resetGame() {
     score = 0;
     collectedGems = 0;
     chestProgress = 0;
+
+    timeLeft = 120;
+    lastTimerUpdate = performance.now();
+
     animationFrame = 0;
+    particles = [];
+    scorePopups = [];
 
     gems = [
         { x: 220, y: 180, collected: false },
@@ -59,14 +75,7 @@ function resetGame() {
         { x: 400, y: 120, collected: false }
     ];
 
-    particles = [];
-    scorePopups = [];
-
     showMessage("Find and activate the gyroscope!");
-
-    const victoryScreen = document.getElementById("victoryScreen");
-    if (victoryScreen) victoryScreen.style.display = "none";
-
     requestAnimationFrame(gameLoop);
 }
 
@@ -80,9 +89,16 @@ function distance(x1, y1, x2, y2) {
 }
 
 document.addEventListener("keydown", (e) => {
-    keys[e.key.toLowerCase()] = true;
+    const key = e.key.toLowerCase();
+    keys[key] = true;
 
-    if (e.key.toLowerCase() === "e" && gameStarted && !victory && !e.repeat) {
+    if (
+        ["arrowup", "arrowdown", "arrowleft", "arrowright"].includes(key)
+    ) {
+        e.preventDefault();
+    }
+
+    if (key === "e" && gameStarted && !victory && !gameOver && !e.repeat) {
         interact();
     }
 });
@@ -132,7 +148,8 @@ function interact() {
 
     if (treasureOpened && chestProgress >= 1) {
         for (const gem of gems) {
-            if (!gem.collected && distance(px, py, gem.x, gem.y) < 45) {
+            if (!gem.collected &&
+                distance(px, py, gem.x, gem.y) < 45) {
                 gem.collected = true;
                 collectedGems++;
                 score += 10;
@@ -156,6 +173,27 @@ function interact() {
     }
 
     showMessage("Go near the chest or a golden gem and press E!");
+}
+
+function updateTimer() {
+    if (victory || gameOver) return;
+
+    const now = performance.now();
+
+    if (!lastTimerUpdate) lastTimerUpdate = now;
+
+    const elapsed = (now - lastTimerUpdate) / 1000;
+
+    if (elapsed >= 1) {
+        const secondsPassed = Math.floor(elapsed);
+        timeLeft = Math.max(0, timeLeft - secondsPassed);
+        lastTimerUpdate += secondsPassed * 1000;
+    }
+
+    if (timeLeft <= 0) {
+        gameOver = true;
+        showMessage("TIME'S UP!");
+    }
 }
 
 function updatePlayer() {
@@ -265,6 +303,7 @@ function drawDoor() {
     } else {
         ctx.fillStyle = "#8b552d";
         ctx.fillRect(door.x + 40, door.y, 12, door.height);
+
         ctx.fillStyle = "#9bdbb2";
         ctx.fillRect(door.x - 2, door.y + 5, 35, door.height - 10);
     }
@@ -315,7 +354,6 @@ function drawTreasureChest() {
 
     ctx.fillStyle = "#d69b32";
     ctx.fillRect(0, -12, chest.width, 18);
-
     ctx.restore();
 
     ctx.fillStyle = "#ffd166";
@@ -424,8 +462,8 @@ function drawPlayer() {
 }
 
 function drawHUD() {
-    ctx.fillStyle = "rgba(0,0,0,0.7)";
-    ctx.fillRect(10, 10, 270, 80);
+    ctx.fillStyle = "rgba(0,0,0,0.75)";
+    ctx.fillRect(10, 10, 280, 105);
 
     ctx.fillStyle = "#ffffff";
     ctx.font = "15px Arial";
@@ -433,14 +471,18 @@ function drawHUD() {
     ctx.fillText("Gyroscope: " + (gyroActivated ? "Activated" : "Inactive"), 22, 53);
     ctx.fillText("Score: " + score + "   Gems: " + collectedGems + "/5", 22, 74);
 
+    ctx.fillStyle = timeLeft <= 20 ? "#ff5555" : "#ffe082";
+    ctx.font = "bold 19px Arial";
+    ctx.fillText("Time: " + timeLeft + " sec", 22, 101);
+
     if (messageTimer > 0) {
         ctx.fillStyle = "rgba(0,0,0,0.8)";
-        ctx.fillRect(190, 100, 420, 42);
+        ctx.fillRect(190, 125, 420, 42);
 
         ctx.fillStyle = "#ffe082";
         ctx.font = "bold 16px Arial";
         ctx.textAlign = "center";
-        ctx.fillText(message, 400, 127);
+        ctx.fillText(message, 400, 152);
         ctx.textAlign = "left";
 
         messageTimer--;
@@ -480,48 +522,47 @@ function drawHint(text) {
     ctx.textAlign = "left";
 }
 
-function drawVictoryScreen() {
-    ctx.fillStyle = "rgba(10, 8, 25, 0.94)";
+function drawEndScreen(title, subtitle) {
+    ctx.fillStyle = "rgba(10, 8, 25, 0.95)";
     ctx.fillRect(0, 0, 800, 450);
 
-    ctx.fillStyle = "#ffd166";
-    ctx.font = "bold 43px Arial";
     ctx.textAlign = "center";
-    ctx.fillText("YOU WIN!", 400, 115);
+
+    ctx.fillStyle = victory ? "#ffd166" : "#ff6666";
+    ctx.font = "bold 43px Arial";
+    ctx.fillText(title, 400, 110);
 
     ctx.fillStyle = "#ffffff";
-    ctx.font = "22px Arial";
-    ctx.fillText("TREASURE COLLECTION COMPLETED", 400, 170);
+    ctx.font = "21px Arial";
+    ctx.fillText(subtitle, 400, 165);
 
     ctx.fillStyle = "#ffe082";
     ctx.font = "bold 27px Arial";
-    ctx.fillText("FINAL SCORE: " + score, 400, 235);
+    ctx.fillText("FINAL SCORE: " + score, 400, 220);
 
     ctx.fillStyle = "#ffffff";
     ctx.font = "20px Arial";
-    ctx.fillText("Gems Collected: " + collectedGems + "/5", 400, 275);
+    ctx.fillText("Gems Collected: " + collectedGems + "/5", 400, 260);
+    ctx.fillText("Time Remaining: " + timeLeft + " sec", 400, 290);
 
     ctx.fillStyle = "#35a56f";
-    ctx.fillRect(300, 320, 200, 55);
+    ctx.fillRect(300, 330, 200, 55);
 
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 20px Arial";
-    ctx.fillText("PLAY AGAIN", 400, 355);
+    ctx.fillText("PLAY AGAIN", 400, 365);
 
     ctx.textAlign = "left";
 }
 
 canvas.addEventListener("click", (e) => {
-    if (!victory) return;
+    if (!victory && !gameOver) return;
 
     const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
+    const x = (e.clientX - rect.left) * canvas.width / rect.width;
+    const y = (e.clientY - rect.top) * canvas.height / rect.height;
 
-    const x = (e.clientX - rect.left) * scaleX;
-    const y = (e.clientY - rect.top) * scaleY;
-
-    if (x >= 300 && x <= 500 && y >= 320 && y <= 375) {
+    if (x >= 300 && x <= 500 && y >= 330 && y <= 385) {
         resetGame();
     }
 });
@@ -531,11 +572,15 @@ function gameLoop() {
 
     animationFrame++;
 
-    if (!victory) {
-        updatePlayer();
+    if (!victory && !gameOver) {
+        updateTimer();
 
-        if (treasureOpened && chestProgress < 1) {
-            chestProgress = Math.min(1, chestProgress + 0.025);
+        if (!gameOver) {
+            updatePlayer();
+
+            if (treasureOpened && chestProgress < 1) {
+                chestProgress = Math.min(1, chestProgress + 0.025);
+            }
         }
     }
 
@@ -555,7 +600,9 @@ function gameLoop() {
     drawHUD();
 
     if (victory) {
-        drawVictoryScreen();
+        drawEndScreen("YOU WIN!", "TREASURE COLLECTION COMPLETED");
+    } else if (gameOver) {
+        drawEndScreen("GAME OVER!", "TIME'S UP! TRY AGAIN.");
     }
 
     requestAnimationFrame(gameLoop);
