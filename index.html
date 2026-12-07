@@ -1,0 +1,51 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>G1021 - Cuckoo Gyroscope</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="game-container">
+
+        <h1>⚙️ CUCKOO GYROSCOPE</h1>
+        <p class="subtitle">A Mechanical Puzzle Adventure</p>
+
+        <div class="clock-icon">🕰️</div>
+
+        <h2>Welcome, Clockmaker!</h2>
+
+        <p class="description">
+            Control the mysterious gyroscope,
+            stabilize mechanical platforms and
+            solve challenging clockwork puzzles.
+        </p>
+
+        <div class="button-container">
+            <button onclick="showInstructions()">Instructions</button>
+            <button onclick="startGame()">Start Game</button>
+        </div>
+
+        <div id="instructionBox" class="instruction-box">
+            <h3>How to Play</h3>
+            <p>Use arrow keys to control the player.</p>
+            <p>Rotate gyroscope rings to solve puzzles.</p>
+            <p>Avoid obstacles and reach the destination.</p>
+            <button onclick="closeInstructions()">Close</button>
+        </div>
+
+        <div id="gameScreen" class="game-screen">
+            <h2>Game Started!</h2>
+            <p>Level 1 - Clockmaker Attic</p>
+            <canvas id="gameCanvas" width="800" height="450"></canvas>
+            <button onclick="backToHome()">Home</button>
+        </div>
+
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
